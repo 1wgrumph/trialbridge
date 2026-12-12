@@ -1,0 +1,99 @@
+[
+  {
+    "id": "navigation-service-kept",
+    "input": {
+      "siteId": "example-site",
+      "facility": "Example Research Center",
+      "city": "Austin",
+      "state": "Texas",
+      "categories": [
+        "navigation"
+      ]
+    },
+    "expected": {
+      "status": "ok",
+      "mode": "snapshot",
+      "transport": "fixture",
+      "resources": [
+        {
+          "id": "example-resource",
+          "title": "Patient navigation",
+          "category": "navigation",
+          "claim": "Patient navigators help families arrange visits in Austin, Texas.",
+          "restrictions": [],
+          "evidenceIds": [
+            "example-evidence"
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "id": "example-evidence",
+          "sourceType": "support",
+          "url": "https://care.example.org/patient-navigation",
+          "retrievedAt": "2026-01-12T12:00:00.000Z",
+          "locator": "Patient navigation",
+          "excerpt": "Patient navigators help families arrange visits in Austin, Texas.",
+          "mode": "snapshot"
+        }
+      ]
+    }
+  },
+  {
+    "id": "venue-only-rejected",
+    "input": {
+      "siteId": "example-site",
+      "facility": "Example Research Center",
+      "city": "Austin",
+      "state": "Texas",
+      "categories": [
+        "navigation"
+      ]
+    },
+    "expected": {
+      "status": "ok",
+      "mode": "snapshot",
+      "transport": "fixture",
+      "resources": [],
+      "evidence": []
+    }
+  },
+  {
+    "id": "wrong-city-rejected",
+    "input": {
+      "siteId": "example-site",
+      "facility": "Example Research Center",
+      "city": "Austin",
+      "state": "Texas",
+      "categories": [
+        "navigation"
+      ]
+    },
+    "expected": {
+      "status": "ok",
+      "mode": "snapshot",
+      "transport": "fixture",
+      "resources": [],
+      "evidence": []
+    }
+  },
+  {
+    "id": "unsupported-citation-rejected",
+    "input": {
+      "siteId": "example-site",
+      "facility": "Example Research Center",
+      "city": "Austin",
+      "state": "Texas",
+      "categories": [
+        "navigation"
+      ]
+    },
+    "expected": {
+      "status": "ok",
+      "mode": "snapshot",
+      "transport": "fixture",
+      "resources": [],
+      "evidence": []
+    }
+  }
+]

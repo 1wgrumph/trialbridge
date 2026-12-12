@@ -1,0 +1,33 @@
+name: Fixture checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: 22.23.4
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm build
+      - run: sudo unshare --net -- runuser -u "$USER" -- env PATH="$PATH" HOME="$HOME" pnpm test
+      - name: Test browser journey when specs are present
+        run: |
+          if find tests/e2e -type f \( -name '*.test.ts' -o -name '*.spec.ts' \) -print -quit 2>/dev/null | grep -q .; then
+            pnpm exec playwright install chromium
+            pnpm e2e
+          fi
