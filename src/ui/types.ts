@@ -1,4 +1,4 @@
-import type { SkillReplayComparison } from "../skills/propose";
+import type { SkillReplayComparison } from "../skills/propose.ts";
 
 export type Answer<T> = { status: "unknown" } | { status: "known"; value: T };
 export interface PatientProfile {
@@ -18,8 +18,13 @@ export interface PatientProfile {
   performanceStatus: string | null;
   labResults: Record<string, number> | null;
   preferences: {
-    diet: string; foodAllergies: string[] | null; caregiver: boolean; accessibleRoomRequested: boolean;
-    language: string; budgetPerTripCents: number; currency: "USD";
+    diet: string;
+    foodAllergies: string[] | null;
+    caregiver: boolean;
+    accessibleRoomRequested: boolean;
+    language: string;
+    budgetPerTripCents: number;
+    currency: "USD";
   };
   visitConfirmed: boolean;
 }
@@ -28,84 +33,190 @@ export type ProviderKey = "registry" | "tavily" | "claude" | "outreach" | "benef
 export type SiteSortKey = "travel_time" | "estimated_cost" | "distance" | "availability";
 export type GeographyScope = "US" | "TX" | "AUSTIN_RADIUS" | "REGIONAL";
 export interface SiteCandidate {
-  id: string; nctId: string; facility: string; city: string; state: string | null;
+  id: string;
+  nctId: string;
+  facility: string;
+  city: string;
+  state: string | null;
   localStatus: string | null;
   coordinates: { latitude: number; longitude: number } | null;
-  title?: string; phase?: string | null; overallStatus?: string; lastUpdated?: string | null;
-  contacts?: Contact[]; centralContacts?: Contact[];
-  distanceMiles?: number | null; travelMinutes?: number | null;
-  sourceUrl?: string; retrievedAt?: string; mode?: ProviderMode;
+  title?: string;
+  phase?: string | null;
+  overallStatus?: string;
+  lastUpdated?: string | null;
+  contacts?: Contact[];
+  centralContacts?: Contact[];
+  distanceMiles?: number | null;
+  travelMinutes?: number | null;
+  sourceUrl?: string;
+  retrievedAt?: string;
+  mode?: ProviderMode;
 }
-interface Contact { name: string | null; phone: string | null; email: string | null }
+interface Contact {
+  name: string | null;
+  phone: string | null;
+  email: string | null;
+}
 export interface ClinicalFinding {
-  criterionId: string; criterionRef?: string; factRef: string | null;
+  criterionId: string;
+  criterionRef?: string;
+  factRef: string | null;
   state: "supports" | "possible_conflict" | "unknown" | "needs_review";
-  explanation: string; question: string | null; evidenceIds: string[];
-  sourcePassage: string; sourceUrl?: string; retrievedAt?: string; mode?: ProviderMode;
+  explanation: string;
+  question: string | null;
+  evidenceIds: string[];
+  sourcePassage: string;
+  sourceUrl?: string;
+  retrievedAt?: string;
+  mode?: ProviderMode;
 }
 export interface SupportResource {
-  url: string; title: string; excerpt: string; retrievedAt: string; mode: ProviderMode;
-  transport?: string; stale?: boolean; claim?: string; restrictions?: string[];
-  evidenceIds?: string[]; siteId?: string;
+  url: string;
+  title: string;
+  excerpt: string;
+  retrievedAt: string;
+  mode: ProviderMode;
+  transport?: string;
+  stale?: boolean;
+  claim?: string;
+  restrictions?: string[];
+  evidenceIds?: string[];
+  siteId?: string;
 }
 export interface BenefitSummary {
-  overallState: string; benefitInfo: string[]; trialQuestions: string[];
-  sponsorObligations: string[]; outstandingAuthorization: string[];
-  observedAt?: string; source?: string; patientShareCents?: number | null; denialReason?: string;
+  overallState: string;
+  benefitInfo: string[];
+  trialQuestions: string[];
+  sponsorObligations: string[];
+  outstandingAuthorization: string[];
+  observedAt?: string;
+  source?: string;
+  patientShareCents?: number | null;
+  denialReason?: string;
 }
 export interface Visit {
-  id: string; date: string; zone: string; source: string; confirmed: boolean;
+  id: string;
+  date: string;
+  zone: string;
+  source: string;
+  confirmed: boolean;
   requiredAttendees: string[];
 }
 export interface QuoteLine {
-  id: string; label: string; quantity: number; unitCents: number | null;
-  visitId: string | null; basis: "per_visit" | "per_period";
+  id: string;
+  label: string;
+  quantity: number;
+  unitCents: number | null;
+  visitId: string | null;
+  basis: "per_visit" | "per_period";
   kind: "cost" | "confirmed_discount" | "later_reimbursement" | "pending_aid";
 }
 export interface TravelQuote {
-  upfrontCents: number; partial: boolean; budgetFit: "within" | "over" | "undetermined";
-  pendingAidCents: number; accessibilityVerified: boolean;
-  budgetCents?: number; budgetPeriod?: string; discountCents?: number; reimbursementCents?: number;
-  lines?: QuoteLine[]; visits?: Visit[]; missingItems?: string[]; remainingConstraints?: string[];
-  expiresAt?: string | null; cancellationTerms?: string | null; mode?: ProviderMode; provider?: string;
+  upfrontCents: number;
+  partial: boolean;
+  budgetFit: "within" | "over" | "undetermined";
+  pendingAidCents: number;
+  accessibilityVerified: boolean;
+  budgetCents?: number;
+  budgetPeriod?: string;
+  discountCents?: number;
+  reimbursementCents?: number;
+  lines?: QuoteLine[];
+  visits?: Visit[];
+  missingItems?: string[];
+  remainingConstraints?: string[];
+  expiresAt?: string | null;
+  cancellationTerms?: string | null;
+  mode?: ProviderMode;
+  provider?: string;
   options?: { label: string; minutes: number | null; nights: number | null; cents: number | null }[];
 }
 export interface ScenarioPatchInput {
-  moveVisit?: { visitId: string; days: number }; caregiver?: boolean; budgetCents?: number;
+  moveVisit?: { visitId: string; days: number };
+  caregiver?: boolean;
+  budgetCents?: number;
 }
 export interface ScenarioPreview {
-  changedFields: string[]; beforeCents: number; afterCents: number;
-  affectedVisits: string[]; missingFacts: string[]; clinicalReviewRequired: boolean;
-  beforePartial?: boolean; afterPartial?: boolean; staleProposalIds?: string[];
-  remainingConstraints?: string[]; visits?: Visit[]; budgetCents?: number;
-  answer?: string; sourceIds?: string[];
+  changedFields: string[];
+  beforeCents: number;
+  afterCents: number;
+  affectedVisits: string[];
+  missingFacts: string[];
+  clinicalReviewRequired: boolean;
+  beforePartial?: boolean;
+  afterPartial?: boolean;
+  staleProposalIds?: string[];
+  remainingConstraints?: string[];
+  visits?: Visit[];
+  budgetCents?: number;
+  answer?: string;
+  sourceIds?: string[];
 }
 export type ProposalKind = "coordinator" | "oncologist" | "insurer" | "reservation";
 export interface ActionProposal {
-  id: string; kind: ProposalKind; status: string; recipient: string;
-  disclosures: string[]; payloadPreview: string; digest: string; mode: ProviderMode; expiry: string;
-  attachments?: string[]; conditions?: string[]; costCents?: number | null;
-  reason?: string; caseVersion?: number; scenarioVersion?: number; reference?: string;
-  reply?: string; questions?: string[];
+  id: string;
+  kind: ProposalKind;
+  status: string;
+  recipient: string;
+  disclosures: string[];
+  payloadPreview: string;
+  digest: string;
+  mode: ProviderMode;
+  expiry: string;
+  attachments?: string[];
+  conditions?: string[];
+  costCents?: number | null;
+  reason?: string;
+  caseVersion?: number;
+  scenarioVersion?: number;
+  reference?: string;
+  reply?: string;
+  questions?: string[];
 }
 export interface TimelineEvent {
-  id: string; at: string; kind: string; reason: string; proposalId?: string | null; mode?: ProviderMode;
+  id: string;
+  at: string;
+  kind: string;
+  reason: string;
+  proposalId?: string | null;
+  mode?: ProviderMode;
+}
+export interface EvidenceReview {
+  status: "loading" | "reviewed" | "unavailable";
+  supported: string[];
+  conflicts: string[];
+  questions: string[];
+  digest: string;
 }
 export interface TrialBridgeViewState {
-  caseId: string | null; version: number; synthetic: true; profile: PatientProfile;
-  geographyScope: GeographyScope; radiusMiles: number; sites: SiteCandidate[]; studyCount: number;
-  sitesPartial: boolean; nextCursor: string | null; selectedSiteId: string | null;
-  comparedSiteIds: string[]; sortBy: SiteSortKey;
+  review?: EvidenceReview;
+  caseId: string | null;
+  version: number;
+  synthetic: true;
+  profile: PatientProfile;
+  geographyScope: GeographyScope;
+  radiusMiles: number;
+  sites: SiteCandidate[];
+  studyCount: number;
+  sitesPartial: boolean;
+  nextCursor: string | null;
+  selectedSiteId: string | null;
+  comparedSiteIds: string[];
+  sortBy: SiteSortKey;
   findingsBySite: Record<string, ClinicalFinding[]>;
   supportResourcesBySite: Record<string, SupportResource[]>;
   localResources?: SupportResource[];
   benefitsBySite: Record<string, BenefitSummary>;
   travelBySite: Record<string, TravelQuote>;
   scenarioPreview: ScenarioPreview | null;
-  proposals: ActionProposal[]; timeline: TimelineEvent[];
+  proposals: ActionProposal[];
+  timeline: TimelineEvent[];
   providerModes: Record<ProviderKey, ProviderMode>;
   skillReplay: SkillReplayComparison | null;
-  busy?: boolean; error?: string | null; canUndo?: boolean; unresolved?: string[];
+  busy?: boolean;
+  error?: string | null;
+  canUndo?: boolean;
+  unresolved?: string[];
 }
 type Operation = void | Promise<void>;
 export interface TrialBridgeActions {
@@ -121,6 +232,7 @@ export interface TrialBridgeActions {
   onSaveScenario(): Operation;
   onUndoScenario(): Operation;
   onCreateProposal(kind: ProposalKind, siteId: string): Operation;
+  onReview?(proposalId: string): Operation;
   onDecideProposal(proposalId: string, decision: "approve" | "decline"): Operation;
   onRetryProvider(provider: ProviderKey): Operation;
   onRunSkillReplay(): void;

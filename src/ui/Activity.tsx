@@ -1,0 +1,298 @@
+"use client";
+import { useEffect, useState } from "react";
+import { money, readable } from "./common.tsx";
+import { Items } from "./SiteDetailTabs.tsx";
+import type { ActionProposal, TrialBridgeAppProps } from "./types.ts";
+
+const groups = ["Needs you", "Waiting for others", "Completed"];
+function group(proposal: ActionProposal) {
+  if (["confirmed", "declined", "completed"].includes(proposal.status)) return 2;
+  if (["approved", "executing", "waiting"].includes(proposal.status)) return 1;
+  return 0;
+}
+function nextStep(status: string) {
+  switch (status) {
+    case "uncertain":
+      return "Reconcile the result by reference before retrying. Do not repeat the request.";
+    case "failed":
+      return "Review the failure with the team before preparing another draft.";
+    case "expired":
+    case "stale":
+      return "Return to the site and prepare a fresh draft for review.";
+    case "approved":
+    case "executing":
+      return "Waiting for the simulator. No further decision is needed.";
+    case "confirmed":
+      return "Review the simulated response. A receipt does not confirm an appointment.";
+    case "declined":
+      return "Declined. Nothing was sent.";
+    default:
+      return "Review the exact details and decide whether to simulate this request.";
+  }
+}
+function Review({ proposal, actions, state }: TrialBridgeAppProps & { proposal: ActionProposal }) {
+  const [now, setNow] = useState<number | null>(null);
+  const [decision, setDecision] = useState("");
+  const [error, setError] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+  const [sourceOnly, setSourceOnly] = useState(false);
+  const review = state.review?.digest === proposal.digest ? state.review : undefined;
+  const reviewed = review?.status === "reviewed";
+  const unavailable = review?.status === "unavailable" || (!review && sourceOnly);
+  const ready = reviewed || unavailable;
+  async function requestReview() {
+    if (reviewing || ready || review?.status === "loading") return;
+    setReviewing(true);
+    try {
+      if (actions.onReview) await actions.onReview(proposal.id);
+      else setSourceOnly(true);
+    } catch {
+      setSourceOnly(true);
+    } finally {
+      setReviewing(false);
+    }
+  }
+  const expiry = Date.parse(proposal.expiry);
+  useEffect(() => {
+    function update() {
+      setNow(Date.now());
+    }
+    update();
+    if (!Number.isFinite(expiry)) return;
+    const timer = setTimeout(update, Math.max(0, Math.min(2147483647, expiry - Date.now() + 1)));
+    return () => clearTimeout(timer);
+  }, [expiry]);
+  const pending = ["draft", "review"].includes(proposal.status);
+  const expired = pending && (!Number.isFinite(expiry) || (now != null && expiry <= now));
+  const status = expired ? "expired" : proposal.status;
+  const canDecide = proposal.mode === "simulated" && pending && !expired;
+  async function decide(answer: "approve" | "decline") {
+    if (decision || !canDecide || Date.now() >= expiry || (answer === "approve" && !ready)) return;
+    setDecision(answer);
+    setError(false);
+    try {
+      await actions.onDecideProposal(proposal.id, answer);
+    } catch {
+      setError(true);
+      setDecision("");
+    }
+  }
+  return (
+    <article className="tb-entry">
+      <div className="tb-between">
+        <h3>{proposal.recipient}</h3>
+        <span className="tb-tag">
+          {readable(proposal.mode)} · {readable(status)}
+        </span>
+      </div>
+      <p>{proposal.reason ?? readable(proposal.kind) + " request"}</p>
+      <div className="tb-payload">{proposal.payloadPreview}</div>
+      <dl className="tb-costs">
+        <div>
+          <dt>Details shared</dt>
+          <dd>{proposal.disclosures.join(", ") || "None"}</dd>
+        </div>
+        <div>
+          <dt>Attachments</dt>
+          <dd>{proposal.attachments?.join(", ") || "None"}</dd>
+        </div>
+        <div>
+          <dt>Cost</dt>
+          <dd>{money(proposal.costCents)}</dd>
+        </div>
+        <div>
+          <dt>Expires</dt>
+          <dd>{proposal.expiry}</dd>
+        </div>
+      </dl>
+      <Items values={proposal.conditions} />
+      <details>
+        <summary>Review reference</summary>
+        <p>
+          {proposal.id} · Case version {proposal.caseVersion ?? "unknown"} · Scenario version{" "}
+          {proposal.scenarioVersion ?? "unknown"}
+        </p>
+        <p>Payload digest · {proposal.digest}</p>
+        <p>Simulator reference · {proposal.reference ?? "None"}</p>
+      </details>
+      {proposal.reply && (
+        <>
+          <h3>Simulated reply</h3>
+          <p>{proposal.reply}</p>
+        </>
+      )}
+      <Items values={proposal.questions} />
+      <p>{nextStep(status)}</p>
+      {canDecide && (
+        <>
+          <div aria-live="polite">
+            {reviewed && (
+              <div className="tb-review">
+                <h3>Opus evidence review</h3>
+                <strong>Supported by sources</strong>
+                <Items values={review.supported} fallback="No supporting facts returned." />
+                <strong>Conflicts</strong>
+                <Items values={review.conflicts} fallback="No conflicts reported." />
+              </div>
+            )}
+            {unavailable && <p>Opus review unavailable. These questions use the supplied sources only.</p>}
+            {ready && (
+              <>
+                <strong>Questions to confirm</strong>
+                <Items
+                  values={review?.questions ?? proposal.questions}
+                  fallback="Ask the recipient to verify the details of this draft."
+                />
+                <p>You decide whether to proceed. This review cannot approve the request.</p>
+              </>
+            )}
+            {(reviewing || review?.status === "loading") && <p>Reviewing this draft against its evidence…</p>}
+          </div>
+          <div className="tb-inline">
+            {ready ? (
+              <button
+                className="tb-primary"
+                type="button"
+                disabled={Boolean(decision) || state.busy || now === null}
+                onClick={() => decide("approve")}
+              >
+                Approve
+              </button>
+            ) : (
+              <button
+                className="tb-primary"
+                type="button"
+                disabled={reviewing || review?.status === "loading" || Boolean(decision)}
+                onClick={requestReview}
+              >
+                Review before confirming
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={Boolean(decision) || now === null}
+              onClick={() => decide("decline")}
+            >
+              Decline
+            </button>
+          </div>
+        </>
+      )}
+      {error && <p role="alert">Decision unconfirmed. Check the timeline before trying again.</p>}
+    </article>
+  );
+}
+
+export function ApprovalInboxTimeline(props: TrialBridgeAppProps) {
+  const { state } = props;
+  return (
+    <div className="tb-activity">
+      <section aria-label="Approval inbox" className="tb-card">
+        <div className="tb-eyebrow">Simulated inbox</div>
+        <h2 tabIndex={-1} data-focus="tb-inbox">
+          Approval inbox
+        </h2>
+        <p>
+          Only the exact draft you approve goes to the simulator. Changes require a new decision. No messages,
+          bookings or charges leave this demo.
+        </p>
+        {groups.map((label, index) => {
+          const items = state.proposals.filter((item) => group(item) === index);
+          return (
+            <div key={label}>
+              <h3>
+                {label} · {items.length}
+              </h3>
+              {items.map((item) => (
+                <Review {...props} proposal={item} key={item.id + item.digest} />
+              ))}
+              {!items.length && <p>No items</p>}
+            </div>
+          );
+        })}
+      </section>
+      <section aria-label="Case timeline" className="tb-card">
+        <h2>Case timeline</h2>
+        <Items values={state.unresolved} />
+        <ol className="tb-list">
+          {state.timeline.map((event) => (
+            <li key={event.id}>
+              <strong>{readable(event.kind)}</strong>
+              <p>{event.reason}</p>
+              <small>
+                <time dateTime={event.at}>{event.at}</time> · {readable(event.mode ?? "simulated")}
+              </small>
+            </li>
+          ))}
+        </ol>
+        {!state.timeline.length && <p>Decisions and simulated replies will appear here.</p>}
+      </section>
+    </div>
+  );
+}
+
+export function SkillImprovementPanel({ state, actions }: TrialBridgeAppProps) {
+  const replay = state.skillReplay;
+  return (
+    <section aria-label="Skill improvement replay" className="tb-replay">
+      <details open={replay ? true : undefined}>
+        <summary>How we check support resources</summary>
+        <h2>Support research replay</h2>
+        <p>
+          The baseline mistook an event venue for a patient service. Test a proposed search rule against the
+          same fictional pages. This uses no live requests and changes no deployed rules.
+        </p>
+        <button type="button" onClick={actions.onRunSkillReplay}>
+          Run replay comparison
+        </button>
+        {replay && (
+          <div aria-live="polite">
+            <div className="tb-grid">
+              <div>
+                <h3>
+                  Before · {replay.beforePassed}/{replay.rows.length} passed
+                </h3>
+                <p>A relevant local listing with a matching citation can qualify.</p>
+              </div>
+              <div>
+                <h3>
+                  Proposed · {replay.afterPassed}/{replay.rows.length} passed
+                </h3>
+                <p>Require a public service page. Leave event-only listings unknown.</p>
+              </div>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Example</th>
+                  <th>Before</th>
+                  <th>After</th>
+                </tr>
+              </thead>
+              <tbody>
+                {replay.rows.map((row) => (
+                  <tr key={row.id}>
+                    <th scope="row">{row.label}</th>
+                    <td>
+                      {readable(row.before)} · {row.before === row.expected ? "Pass" : "Fail"}
+                    </td>
+                    <td>
+                      {readable(row.after)} · {row.after === row.expected ? "Pass" : "Fail"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p>
+              {replay.proposal.failedAssertion} A reviewed version change is required to adopt the proposal.
+            </p>
+            <small>
+              {replay.proposal.skillId} · {replay.proposal.fixtureId} · {replay.proposal.correction} · Base{" "}
+              {replay.proposal.baseDigest}
+            </small>
+          </div>
+        )}
+      </details>
+    </section>
+  );
+}
