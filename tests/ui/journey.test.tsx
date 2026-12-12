@@ -151,7 +151,7 @@ describe("controlled patient journey", () => {
       site.minimumAge,
       site.maximumAge,
       "Why it came up",
-      "Stage III melanoma given my treatment history?",
+      "Given my Stage III melanoma and treatment history, is it worth asking the study team about screening?",
       "Copy question",
       "When was your scan?",
       "Email your doctor",

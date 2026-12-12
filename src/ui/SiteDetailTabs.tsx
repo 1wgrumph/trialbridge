@@ -5,6 +5,7 @@ import { useId, useState, type KeyboardEvent } from "react";
 import { discussionQuestion } from "../navigator/skills/patient-onboarding/discussion.ts";
 import { SourceText, sourcePreview, plainSource } from "./SourceText.tsx";
 import { CopyQuestion, StudyPurpose } from "./StudyPurpose.tsx";
+import { FlightSearch } from "./FlightSearch.tsx";
 import { Icon } from "./Artwork.tsx";
 import { amount, Citation, duration, money, place, readable } from "./common.tsx";
 import type {
@@ -356,7 +357,7 @@ function Travel({ quote, budget }: { quote?: TravelQuote; budget: number }) {
           ))}
         </div>
       ) : (
-        <p>Drive and flight comparisons are unavailable.</p>
+        <p>For flight options, open Search for flights above. Compare prices directly on Google Flights.</p>
       )}
       <h3>Costs by visit and period</h3>
       <p>These are planning estimates. Confirm prices and visit dates before making travel arrangements.</p>
@@ -587,6 +588,11 @@ export function SiteDetailTabs({
         {tab === 2 && <Benefits summary={state.benefitsBySite[site.id]} quote={quote} />}
         {tab === 3 && (
           <>
+            <FlightSearch
+              key={site.id + ":" + state.profile.origin}
+              origin={state.profile.origin}
+              city={site.city}
+            />
             {actions.onFindLodging && (
               <button type="button" disabled={searching || state.busy} onClick={() => search(site.id)}>
                 {searching ? "Searching…" : "Find lodging"}
