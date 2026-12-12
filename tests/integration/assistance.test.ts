@@ -293,3 +293,32 @@ test("D21-C01: coordinator and oncologist drafts are site-specific, distinct and
   assert.match(coord.payload.body, /screening|intake/i, "coordinator draft asks site screening questions");
   assert.match(onc.payload.body, /referral|records/i, "oncologist draft asks care-team questions");
 });
+
+test("D21-A07: a mixed provider response keeps selected-destination lodging and drops other city/state evidence", async () => {
+  const a = await assistance();
+  const dallas = lodging(4, "Patient lodging in Dallas Texas near the medical district.", "Dallas Stay");
+  const houstonMo = lodging(5, "Patient lodging in Houston Missouri for visiting families.", "Missouri Stay");
+  const { calls, search } = searchDouble(result([dallas, priced, houstonMo]));
+  const found = await a.findLodging(current(), { search, budget: { remaining: 1 } });
+  assert.equal(calls.length, 1);
+  assert.deepEqual(found.options.map((o: any) => o.title), ["Hope Lodge 1"]);
+  assert.deepEqual(found.options.flatMap((o: any) => o.evidenceIds), ["support-1"]);
+  assert.equal(found.options[0].siteId, site.id);
+});
+
+test("D21-C02: a draft for an independently chosen site carries only that site's facts", async () => {
+  const { stay } = await stayFor();
+  const store = actions.createActionStore();
+  actions.createProposal(store, ctxFor({ site, stay }) as any, req("coordinator", "site coordinator"));
+  const second = { ...otherSite, nctId: "NCT07654321", state: "Oklahoma", city: "Tulsa" };
+  const ctx = ctxFor({ site: second }) as any;
+  for (const kind of ["coordinator", "oncologist"]) {
+    const p = actions.createProposal(store, ctx, req(kind, `${kind} recipient`));
+    const shown = `${p.payload.subject}\n${p.payload.body}\n${p.conditions.join("\n")}\n${p.disclosures.join("\n")}`;
+    assert.ok(p.payload.body.startsWith("This is a synthetic demo case."), "clear disclosure");
+    assert.ok(p.payload.body.includes(second.facility) && p.payload.body.includes(second.nctId), `${kind} names its own site`);
+    for (const leak of [site.facility, site.nctId, "Houston", "Hope Lodge", "2027-01-10", "selected lodging"]) {
+      assert.ok(!shown.includes(leak), `${kind} draft inherits first-site detail ${leak}`);
+    }
+  }
+});

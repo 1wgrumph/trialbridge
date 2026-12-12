@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { SyntheticProfile } from "../../../contracts/case.ts";
 import { providerModeSchema } from "../../../contracts/common.ts";
-import { austinProfile } from "../../../fixtures/austin.ts";
+import { publicCondition, publicStage } from "../../../navigator/skills/patient-onboarding/conditions.ts";
 import { safeText } from "../../../reasoning/evidence.ts";
 import type { ClaudeContext } from "../../../reasoning/messages.ts";
 
@@ -77,9 +77,9 @@ function factsFrom(profile: SyntheticProfile) {
     return [key, status === "positive" || status === "negative" ? status : null];
   }));
   return {
-    condition: profile.condition === austinProfile.condition ? austinProfile.condition : null,
-    stage: profile.stage === austinProfile.stage ? austinProfile.stage : null,
-    ageYears: Number.isInteger(profile.ageYears) && profile.ageYears >= 0 && profile.ageYears <= 120 ? profile.ageYears : null,
+    condition: publicCondition(profile.condition),
+    stage: publicStage(profile.stage) || null,
+    ageYears: Number.isInteger(profile.ageYears) && profile.ageYears >= 1 && profile.ageYears <= 120 ? profile.ageYears : null,
     biomarkers,
     imagingStatus: profile.imagingDate.status === "known" ? "known" : "unknown",
   };

@@ -70,9 +70,6 @@ function Resources({ resources, site }: { resources?: SupportResource[]; site?: 
             label={["Tavily", readable(item.mode), item.transport?.toUpperCase()].filter(Boolean).join(" · ")}
             at={item.retrievedAt}
           />
-          <small className="tb-block">
-            {[site?.nctId, site?.id, ...(item.evidenceIds ?? [])].filter(Boolean).join(" · ")}
-          </small>
         </article>
       ))}
     </>
@@ -137,9 +134,7 @@ function StayOptions({
             <Items values={stay.restrictions} />
             <blockquote>{stay.excerpt}</blockquote>
             <Citation url={stay.url} label={stay.title} at={stay.retrievedAt} />
-            <small className="tb-block">
-              {[site.nctId, site.id, ...(stay.evidenceIds ?? [])].join(" · ")}
-            </small>
+
             <button
               type="button"
               aria-pressed={choice?.id === stay.id}
@@ -170,17 +165,14 @@ function Criteria({ findings }: { findings?: ClinicalFinding[] }) {
               <span className="tb-tag">{readable(cited ? finding.state : "needs_review")}</span>
               <h3>{cited ? finding.explanation : "A source is needed for this comparison."}</h3>
               <small>
-                Criterion {finding.criterionRef ?? finding.criterionId} · Profile fact{" "}
-                {finding.factRef ?? "unknown"}
+                {finding.factRef ? "Compared with the sample profile" : "Profile information is missing"}
               </small>
               {cited && (
                 <>
                   <blockquote>{finding.sourcePassage}</blockquote>
                   <Citation
                     url={finding.sourceUrl}
-                    label={[finding.mode && readable(finding.mode), ...finding.evidenceIds]
-                      .filter(Boolean)
-                      .join(" · ")}
+                    label={finding.mode ? `Study criteria · ${readable(finding.mode)}` : "Study criteria"}
                     at={finding.retrievedAt}
                   />
                 </>
@@ -252,7 +244,7 @@ export function Schedule({ visits }: { visits?: Visit[] }) {
             {visit.date} · {visit.zone}
           </strong>
           <p>
-            {visit.id} · {visit.confirmed ? "Confirmed" : "Proposed"} · {visit.source}
+            {visit.confirmed ? "Confirmed in sample only" : "Proposed date"} · {visit.source}
           </p>
           <small>Required attendees · {visit.requiredAttendees.join(", ") || "Unknown"}</small>
         </li>
@@ -283,20 +275,22 @@ function Travel({ quote, budget }: { quote?: TravelQuote; budget: number }) {
       </div>
       <div className="tb-grid">
         <div>
-          <small>Upfront cost before pending aid</small>
+          <small>Estimated upfront cost before pending aid</small>
           <h2>{amount(quote)}</h2>
         </div>
         <div>
           <small>Budget · {quote.budgetPeriod ?? "per trip"}</small>
-          <h2>{money(limit)}</h2>
+          <h2>{limit ? money(limit) : "Not set"}</h2>
         </div>
       </div>
       <div className="tb-note">
-        {gap > 0
-          ? (quote.partial ? "At least " : "") + money(gap) + " over budget"
-          : quote.partial || quote.budgetFit === "undetermined"
-            ? "Budget fit is undetermined until all costs are known."
-            : readable(quote.budgetFit) + " budget"}
+        {!limit
+          ? "Set a trip budget to compare costs."
+          : gap > 0
+            ? (quote.partial ? "At least " : "") + money(gap) + " over budget"
+            : quote.partial || quote.budgetFit === "undetermined"
+              ? "Budget fit is undetermined until all costs are known."
+              : readable(quote.budgetFit) + " budget"}
       </div>
       {quote.options?.length ? (
         <div className="tb-grid">
@@ -313,6 +307,7 @@ function Travel({ quote, budget }: { quote?: TravelQuote; budget: number }) {
         <p>Drive and flight comparisons are unavailable.</p>
       )}
       <h3>Costs by visit and period</h3>
+      <p>These are planning estimates. Confirm prices and visit dates before making travel arrangements.</p>
       {quote.lines?.length ? (
         <dl className="tb-costs">
           {quote.lines.map((line) => (
@@ -320,8 +315,8 @@ function Travel({ quote, budget }: { quote?: TravelQuote; budget: number }) {
               <dt>
                 {line.label}{" "}
                 <small>
-                  {line.visitId ?? readable(line.basis)} · {readable(line.kind)} · {line.quantity} ×{" "}
-                  {money(line.unitCents)}
+                  {quote.visits?.find((visit) => visit.id === line.visitId)?.date ?? readable(line.basis)} ·{" "}
+                  {readable(line.kind)} · {line.quantity} × {money(line.unitCents)}
                 </small>
               </dt>
               <dd>{money(line.unitCents == null ? null : line.unitCents * line.quantity)}</dd>
@@ -477,7 +472,6 @@ export function SiteDetailTabs({
                   label={site.nctId + " · " + readable(site.mode ?? state.providerModes.registry)}
                   at={site.retrievedAt}
                 />
-                <small className="tb-block">Site ID · {site.id}</small>
               </div>
               <div>
                 <h3>Public contacts</h3>
@@ -579,7 +573,7 @@ export function SiteDetailTabs({
             <h3>{choice?.title ?? "Plan around your visits"}</h3>
             {choice ? (
               <p>
-                {quote?.visits?.map((v) => v.date + " · " + v.zone).join(", ") || "Dates unknown"}
+                Planning dates · {quote?.visits?.map((v) => v.date + " · " + v.zone).join(", ") || "Unknown"}
                 <br />
                 Cancellation · {choice.cancellationTerms ?? "Unknown"}
               </p>

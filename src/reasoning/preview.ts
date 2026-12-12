@@ -1,6 +1,6 @@
 import type { DemoCase } from "../contracts/case.ts";
 import { scenarioPatchSchema, scenarioRequestSchema, type ScenarioPatch, type ScenarioRequest } from "../contracts/reasoning.ts";
-import { scenarioSchema, type Scenario, type Visit } from "../contracts/travel.ts";
+import { scenarioSchema, type Scenario, type Visit, visitSchema } from "../contracts/travel.ts";
 
 export interface PreviewContext {
   case: Pick<DemoCase, "version" | "scenarioId" | "selectedSiteId" | "synthetic">;
@@ -14,8 +14,12 @@ export type PreviewResult =
 
 function parseChat(text: string, scenario: Scenario, selected: Set<string>): ScenarioPatch | undefined {
   const patch: ScenarioPatch = {};
-  for (const sentence of text.trim().replace(/[.!?]$/, "").split(/[.!?]\s+/)) {
-    const move = /^move my visit (three|\d{1,2}) days? (earlier|later)$/i.exec(sentence);
+  const request = text.trim().replace(/[.!?]$/, "")
+    .replace(/^what if i (?=move my (?:first )?visit )/i, "")
+    .replace(/^(move my (?:first )?visit (?:three|\d{1,2}) days? (?:earlier|later)) and travel without a caregiver$/i,
+      "$1. my caregiver cannot come");
+  for (const sentence of request.split(/[.!?]\s+/)) {
+    const move = /^move my (?:first )?visit (?:(three|\d{1,2}) days? (earlier|later)|to (\d{4}-\d{2}-\d{2}))$/i.exec(sentence);
     const budget = /^(cut my trip budget by|what if i can spend only|set my trip budget to) \$(\d{1,12})(?:\.(\d{2}))?$/i.exec(sentence);
     const caregiver = /^my caregiver (can|can['’]t|cannot) come$/i.exec(sentence);
     if (move && patch.moveVisit === undefined) {
@@ -32,8 +36,15 @@ function parseChat(text: string, scenario: Scenario, selected: Set<string>): Sce
         }
       }
       if (!next || tie) return;
-      const days = move[1].toLowerCase() === "three" ? 3 : Number(move[1]);
-      patch.moveVisit = { visitId: next.id, days: move[2].toLowerCase() === "earlier" ? -days : days };
+      let days: number;
+      if (move[3]) {
+        if (!visitSchema.shape.date.safeParse(move[3]).success) return;
+        days = (Date.parse(move[3]) - Date.parse(next.date)) / 86_400_000;
+      } else {
+        days = move[1].toLowerCase() === "three" ? 3 : Number(move[1]);
+        if (move[2].toLowerCase() === "earlier") days = -days;
+      }
+      patch.moveVisit = { visitId: next.id, days };
     } else if (budget && patch.budgetCents === undefined) {
       const amount = Number(budget[2]) * 100 + Number(budget[3] ?? 0);
       patch.budgetCents = /^cut/i.test(budget[1]) ? scenario.budget.amountCents - amount : amount;

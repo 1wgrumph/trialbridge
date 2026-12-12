@@ -1,5 +1,10 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { CustomProfileStart, ProfileSetup } from "../../src/ui/ProfileSetup.tsx";
+import {
+  oncologyConditions,
+  originOptions,
+} from "../../src/navigator/skills/patient-onboarding/conditions.ts";
 import { createAustinDemoViewState } from "../../src/ui/fixtures.ts";
 import {
   TrialBridgeApp,
@@ -14,6 +19,7 @@ function unexpectedAction(): never {
 }
 const actions: TrialBridgeActions = {
   onOpenAustinExample: unexpectedAction,
+  onOpenCustomProfile: unexpectedAction,
   onResetDemo: unexpectedAction,
   onChangeScope: unexpectedAction,
   onLoadMoreSites: unexpectedAction,
@@ -47,6 +53,42 @@ describe("controlled patient journey", () => {
     expect(page).not.toContain(state.sites[0].facility);
   });
 
+  it("offers a blank diagnosis, a fictional age and an approved origin before custom search", () => {
+    const form = renderToStaticMarkup(
+      <CustomProfileStart onBack={unexpectedAction} onSearch={unexpectedAction} />,
+    );
+    expect(form).toContain("Choose a cancer type");
+    expect(form).toContain("Age in years");
+    expect(form).toContain("Starting location");
+    expect(form).toContain("Choose a starting city");
+    expect(form).toContain("Search for trials");
+    expect(form).not.toContain("paclitaxel");
+    expect(form).not.toContain("most recent scan");
+    const state = createAustinDemoViewState();
+    const editor = renderToStaticMarkup(
+      <ProfileSetup state={state} actions={actions} onClose={unexpectedAction} />,
+    );
+    expect(form).toContain("What stage were you told?");
+    expect(editor).toContain(state.profile.condition);
+    for (const diagnosis of oncologyConditions) expect(form).toContain(diagnosis);
+    for (const choice of originOptions) {
+      expect(form).toContain(choice);
+      expect(editor).toContain(choice);
+    }
+  });
+
+  it("labels the local search using the active starting city", () => {
+    const state = createAustinDemoViewState();
+    const origin = originOptions.find((value) => value !== state.profile.origin);
+    if (!origin) throw Error("A second sample origin is required.");
+    state.profile.origin = origin;
+    state.profile.preferences.budgetPerTripCents = 0;
+    const page = render(state);
+    expect(page).toContain(origin.split(",")[0] + " area");
+    expect(page).not.toContain("Austin area");
+    expect(page).toContain("Trip budget not set");
+  });
+
   it("distinguishes reported absence of allergies from an unanswered question", () => {
     const state = createAustinDemoViewState();
     state.selectedSiteId = state.sites[0].id;
@@ -55,6 +97,63 @@ describe("controlled patient journey", () => {
     expect(render(state)).toContain("Allergies none reported");
   });
 
+  it("shows public study links and modes without exposing internal provider traces", () => {
+    const state = createAustinDemoViewState();
+    const site = state.sites[0];
+    site.id = "registry-site-714fdd95";
+    site.sourceUrl = "https://clinicaltrials.gov/study/" + site.nctId;
+    site.mode = "live";
+    state.selectedSiteId = site.id;
+    const evidenceId = "registry-" + site.nctId;
+    const digest = "da".repeat(32);
+    state.timeline = [
+      {
+        id: "event-1",
+        kind: "skill",
+        at: "2026-12-12T16:00:00Z",
+        reason: `trial-discovery@1.0.0 · synthetic · live · ${site.id} · ${evidenceId}`,
+      },
+    ];
+    state.supportResourcesBySite[site.id] = [
+      {
+        siteId: site.id,
+        evidenceIds: [evidenceId],
+        mode: "live",
+        title: "Patient navigation",
+        claim: "The center offers navigation.",
+        excerpt: "Find a patient navigator.",
+        url: "https://example.org/support",
+        retrievedAt: "2026-12-12T16:00:00Z",
+      },
+    ];
+    state.proposals = [
+      {
+        id: "internal-request",
+        kind: "coordinator",
+        recipient: "Site coordinator",
+        status: "review",
+        mode: "simulated",
+        digest,
+        disclosures: [],
+        payloadPreview: "Are visits available?",
+        expiry: "2099-01-01T00:00:00Z",
+      },
+    ];
+    state.unresolved = ["internal-request: Review the simulated proposal."];
+    state.skillReplay = compareSkillReplay(proposeSkillCorrection({ baseDigest: digest }));
+    const page = render(state);
+    for (const hidden of ["trial-discovery@1.0.0", site.id, evidenceId, digest, "internal-request"])
+      expect(page).not.toContain(hidden);
+    for (const visible of [
+      "Trial site search",
+      site.nctId,
+      site.sourceUrl,
+      "https://example.org/support",
+      "Live",
+      "Review the simulated proposal.",
+    ])
+      expect(page).toContain(visible);
+  });
   it("keeps list-only sites, independent site status and partial counts", () => {
     const state = createAustinDemoViewState();
     state.sites[1].coordinates = null;

@@ -76,8 +76,10 @@ export function ScenarioChat({
       <h2 id={titleId}>Ask TrialBridge</h2>
       <p>{site ? site.facility + " · " + place(site) : "Select a site to preview its trip."}</p>
       <small>
-        Saved budget · {money(prefs.budgetPerTripCents)} per trip ·{" "}
-        {prefs.caregiver ? "With a caregiver" : "Without a caregiver"}
+        {prefs.budgetPerTripCents
+          ? `Saved budget · ${money(prefs.budgetPerTripCents)} per trip`
+          : "Trip budget not set"}{" "}
+        · {prefs.caregiver ? "With a caregiver" : "Without a caregiver"}
       </small>
       {!preview && (
         <form
@@ -122,7 +124,7 @@ export function ScenarioChat({
                   <option value="">Keep dates</option>
                   {visits.map((v) => (
                     <option key={v.id} value={v.id}>
-                      {v.date} · {v.zone} · {v.id}
+                      {v.date} · {v.zone}
                     </option>
                   ))}
                 </select>
@@ -163,14 +165,29 @@ export function ScenarioChat({
         <section aria-label="Proposed changes" className="tb-entry" aria-live="polite">
           {submitted && <p>{submitted}</p>}
           {preview.answer && <p>{preview.answer}</p>}
-          {preview.sourceIds?.length ? <small>Sources · {preview.sourceIds.join(", ")}</small> : null}
+          {preview.sourceIds?.length && site ? (
+            <small>
+              Source · {site.facility} · {site.nctId}
+            </small>
+          ) : null}
           {!preview.clinicalReviewRequired && (
             <>
               <h3>What changes</h3>
-              <Items values={preview.changedFields} fallback="No changes proposed." />
+              <Items
+                values={preview.changedFields.map((field) =>
+                  field === "moveVisit"
+                    ? "Visit date"
+                    : field === "budgetCents"
+                      ? "Trip budget"
+                      : field === "caregiver"
+                        ? "Caregiver availability"
+                        : field,
+                )}
+                fallback="No changes proposed."
+              />
               <div className="tb-between">
                 <div>
-                  <small>Before</small>
+                  <small>Before · estimate</small>
                   <h3>
                     {preview.beforePartial && "At least "}
                     {money(preview.beforeCents)}
@@ -178,14 +195,14 @@ export function ScenarioChat({
                 </div>
                 <Icon name="arrow" />
                 <div>
-                  <small>After</small>
+                  <small>After · estimate</small>
                   <h3>
                     {preview.afterPartial && "At least "}
                     {money(preview.afterCents)}
                   </h3>
                 </div>
               </div>
-              {preview.budgetCents != null && (
+              {preview.budgetCents != null && preview.budgetCents > 0 && (
                 <p>
                   Revised budget · {money(preview.budgetCents)}
                   {preview.afterCents > preview.budgetCents &&
@@ -193,7 +210,17 @@ export function ScenarioChat({
                 </p>
               )}
               <h3>Affected visits</h3>
-              <Items values={preview.affectedVisits} fallback="No dates changed." />
+              <Items
+                values={preview.affectedVisits.map((id) => {
+                  const oldVisit = visits.find((v) => v.id === id);
+                  const newVisit = preview.visits?.find((v) => v.id === id);
+                  return (
+                    [oldVisit?.date, newVisit?.date].filter(Boolean).join(" → ") ||
+                    "Visit date needs confirmation"
+                  );
+                })}
+                fallback="No dates changed."
+              />
               {preview.visits?.length ? <Schedule visits={preview.visits} /> : null}
               <h3>Still to confirm</h3>
               <Items
@@ -203,7 +230,11 @@ export function ScenarioChat({
               {preview.staleProposalIds?.length ? (
                 <>
                   <h3>Needs fresh approval</h3>
-                  <Items values={preview.staleProposalIds} />
+                  <Items
+                    values={preview.staleProposalIds.map(
+                      (id) => state.proposals.find((item) => item.id === id)?.recipient ?? "Previous request",
+                    )}
+                  />
                   <p>Cancellation terms · {quote?.cancellationTerms ?? "Unknown"}</p>
                 </>
               ) : null}

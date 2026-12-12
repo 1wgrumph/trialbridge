@@ -7,8 +7,8 @@ import { ScenarioChat } from "./ScenarioChat.tsx";
 import { ApprovalInboxTimeline, SkillImprovementPanel } from "./Activity.tsx";
 import { SiteExplorer } from "./SiteExplorer.tsx";
 import { nextQuestion, recallSteps, rememberStep, type JourneyMemory } from "../navigator/skills/index.ts";
-import { GuidedProfile, ProfileSetup } from "./ProfileSetup.tsx";
-import type { ClinicalFinding, ProviderKey, TrialBridgeAppProps } from "./types.ts";
+import { GuidedProfile, ProfileSetup, CustomProfileStart } from "./ProfileSetup.tsx";
+import type { ClinicalFinding, CustomProfileInput, ProviderKey, TrialBridgeAppProps } from "./types.ts";
 
 const providers: Record<ProviderKey, string> = {
   registry: "ClinicalTrials.gov",
@@ -69,6 +69,7 @@ export function Journey(props: TrialBridgeAppProps) {
   const mainId = useId();
   const root = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState(false);
+  const [starter, setStarter] = useState<"guided" | "profile" | null>(null);
   const [memory, setMemory] = useState<JourneyMemory | null>(null);
   const [guide, setGuide] = useState<GuideMode | null>(null);
   const [pause, setPause] = useState<{ mode: GuideMode; caseId: string; siteId: string | null } | null>(null);
@@ -105,6 +106,7 @@ export function Journey(props: TrialBridgeAppProps) {
     }
   }, [focus, editing, state.selectedSiteId]);
   const resetViews = useCallback(() => {
+    setStarter(null);
     setGuide(null);
     setPause(null);
     setMemory(null);
@@ -118,10 +120,14 @@ export function Journey(props: TrialBridgeAppProps) {
     if (priorCase.current && priorCase.current !== caseId) resetViews();
     priorCase.current = caseId;
   }, [caseId, resetViews]);
-  async function start(entry: "example" | "guided" | "profile") {
+  async function startCustom(input: CustomProfileInput) {
+    if (!actions.onOpenCustomProfile) return;
+    setGuide(starter === "guided" ? "guided" : null);
+    setEditing(starter === "profile");
+    await actions.onOpenCustomProfile(input);
+  }
+  async function openExample() {
     resetViews();
-    setGuide(entry === "guided" ? "guided" : null);
-    setEditing(entry === "profile");
     try {
       await actions.onOpenAustinExample();
     } catch {
@@ -207,7 +213,13 @@ export function Journey(props: TrialBridgeAppProps) {
             {state.error ?? "We couldn't open the example. Please try again."}
           </p>
         )}
-        {!caseId ? (
+        {!caseId && starter ? (
+          <CustomProfileStart
+            busy={state.busy}
+            onSearch={actions.onOpenCustomProfile ? startCustom : undefined}
+            onBack={resetViews}
+          />
+        ) : !caseId ? (
           <div className="tb-welcome">
             <div>
               <div className="tb-eyebrow">
@@ -226,19 +238,19 @@ export function Journey(props: TrialBridgeAppProps) {
                   type="button"
                   disabled={state.busy}
                   className="tb-primary"
-                  onClick={() => start("example")}
+                  onClick={() => setStarter("guided")}
                 >
-                  Try an Austin example <Icon name="arrow" />
+                  Start my journey <Icon name="arrow" />
                 </button>
-                <button type="button" disabled={state.busy} onClick={() => start("guided")}>
-                  Start my journey
+                <button type="button" disabled={state.busy} onClick={openExample}>
+                  Try an Austin example
                 </button>
               </div>
               <button
                 type="button"
                 className="tb-link tb-full-profile"
                 disabled={state.busy}
-                onClick={() => start("profile")}
+                onClick={() => setStarter("profile")}
               >
                 Build a sample profile
               </button>
@@ -274,8 +286,10 @@ export function Journey(props: TrialBridgeAppProps) {
               </div>
               <h1>Explore trial sites</h1>
               <p>
-                {profile.condition} · Age {profile.ageYears} · {money(profile.preferences.budgetPerTripCents)}{" "}
-                per trip
+                {profile.condition} · Age {profile.ageYears} ·{" "}
+                {profile.preferences.budgetPerTripCents
+                  ? `${money(profile.preferences.budgetPerTripCents)} per trip`
+                  : "Trip budget not set"}
               </p>
             </div>
             <SiteExplorer {...props} onInspect={setFocus} />

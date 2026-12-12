@@ -7,6 +7,7 @@ import type { Evidence } from "../../../contracts/common.ts";
 import type { AssessmentResult, SupportClaim } from "../../../contracts/reasoning.ts";
 import type { DiscoveryRequest, DiscoveryResult, Resource, ResourcesResult, Site, Study } from "../../../contracts/research.ts";
 import { austinProfile } from "../../../fixtures/austin.ts";
+import { publicCondition, publicOrigin } from "../../../navigator/skills/patient-onboarding/conditions.ts";
 import { createNavigator, type NavigatorJob, type NavigatorRequest, type NavigatorRole } from "../../../reasoning/navigator.ts";
 import { discover, findSupport } from "../../../research/index.ts";
 import type { ClinicalFinding, SiteCandidate, SupportResource } from "../../../ui/types.ts";
@@ -27,7 +28,6 @@ type Support = {
 };
 type Criteria = AssessmentResult & { views: ClinicalFinding[] };
 
-const austin = { city: "Austin", state: "TX", coordinates: { latitude: 30.2672, longitude: -97.7431 } };
 const requestUnavailable = { status: "unavailable", mode: "unavailable", retryable: true } as const;
 const unanswered = ["What assistance is available at this destination, and who can use it?"];
 
@@ -35,7 +35,7 @@ export function newResearch() {
   return {
     runId: randomUUID(), navigatorRunId: randomUUID(), region: "us" as DiscoveryRequest["region"], radiusMiles: 50,
     liveRequested: process.env.TRIALBRIDGE_LIVE === "1",
-    conditionSupported: true, mode: "unavailable" as RegistryMode, partial: false, nextCursor: null as string | null,
+    mode: "unavailable" as RegistryMode, partial: false, nextCursor: null as string | null,
     sites: new Map<string, Site>(),
     studies: new Map<string, Study>(),
     evidence: new Map<string, Evidence>(),
@@ -64,27 +64,37 @@ export function researchSite(run: ResearchRun, id: string): SiteLookup | undefin
   if (site && study && source) return { site, study, source };
 }
 
+export function clearRegistry(run: ResearchRun) {
+  run.sites.clear();
+  run.studies.clear();
+  run.evidence.clear();
+  run.mode = "unavailable";
+  run.partial = false;
+  run.nextCursor = null;
+}
+
 export async function searchRegistry(
-  run: ResearchRun, { condition, region, radiusMiles = 50, cursor }: DiscoveryRequest, record: RecordSkill,
+  run: ResearchRun, { condition, region, radiusMiles = 50, cursor }: DiscoveryRequest,
+  profile: Pick<DemoCase["profile"], "id" | "condition" | "origin">, record: RecordSkill,
 ): Promise<DiscoveryResult> {
-  if (cursor !== undefined &&
-      (cursor !== run.nextCursor || region !== run.region || radiusMiles !== run.radiusMiles)) {
-    throw Object.assign(new Error("Unknown registry cursor"), { status: 422 });
+  const term = publicCondition(condition);
+  const origin = publicOrigin(profile.origin);
+  if (!term || term !== publicCondition(profile.condition) || !origin ||
+      (cursor !== undefined && (cursor !== run.nextCursor || region !== run.region || radiusMiles !== run.radiusMiles))) {
+    throw Object.assign(new Error("Registry search is outside the saved profile or cursor"), { status: 422 });
   }
   const skill = skillForEvent("profile-or-scope-changed");
-  run.conditionSupported = condition.trim().toLowerCase() === austinProfile.condition.toLowerCase();
-  const result = discoveryOutput.parse(run.conditionSupported ? await discover(
-    discoveryInput.parse({ condition: austinProfile.condition, region, radiusMiles, cursor }),
+  const isAustinExample = profile.id === austinProfile.id && term === austinProfile.condition && `${origin.city}, ${origin.state}` === austinProfile.origin;
+  const result = discoveryOutput.parse(await discover(
+    discoveryInput.parse({ condition: term, region, radiusMiles, cursor }),
     {
-      origin: austin,
+      origin,
       mode: run.liveRequested ? "live" : "snapshot",
-      snapshot: run.liveRequested ? undefined : austinSnapshot,
+      snapshot: !run.liveRequested && isAustinExample ? austinSnapshot : undefined,
     },
-  ) : { ...requestUnavailable, retryable: false });
+  ));
   if (cursor === undefined) {
-    run.sites.clear();
-    run.studies.clear();
-    run.evidence.clear();
+    clearRegistry(run);
     run.region = region;
     run.radiusMiles = radiusMiles;
     run.mode = result.mode;
@@ -252,14 +262,15 @@ export function viewSupport(run: ResearchRun) {
   }));
 }
 
-export function viewSites(run: ResearchRun): SiteCandidate[] {
+export function viewSites(run: ResearchRun, savedOrigin: string): SiteCandidate[] {
+  const origin = publicOrigin(savedOrigin)?.coordinates;
   return [...run.sites.keys()].flatMap((id) => {
     const lookup = researchSite(run, id);
     if (!lookup) return [];
     const { site, study, source } = lookup;
-    const distanceMiles = site.coordinates ? Math.round(69 * Math.hypot(
-      site.coordinates.latitude - austin.coordinates.latitude,
-      (site.coordinates.longitude - austin.coordinates.longitude) * 0.86,
+    const distanceMiles = site.coordinates && origin ? Math.round(69 * Math.hypot(
+      site.coordinates.latitude - origin.latitude,
+      (site.coordinates.longitude - origin.longitude) * Math.cos(origin.latitude * Math.PI / 180),
     )) : null;
     const minutes = source.mode === "snapshot" && distanceMiles !== null ? Math.round(distanceMiles * 1.25) : null;
     return [{

@@ -227,7 +227,11 @@ export interface TrialBridgeViewState {
   unresolved?: string[];
 }
 type Operation = void | Promise<void>;
+export type CustomProfileInput = Pick<PatientProfile, "condition" | "ageYears" | "origin"> & {
+  stage?: string;
+};
 export interface TrialBridgeActions {
+  onOpenCustomProfile?(input: CustomProfileInput): Operation;
   onOpenAustinExample(): Operation;
   onResetDemo(): Operation;
   onUpdateProfile(patch: Partial<PatientProfile>): Operation;

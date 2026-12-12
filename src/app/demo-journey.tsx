@@ -5,6 +5,7 @@ import { z } from "zod";
 import { digestSchema } from "../contracts/actions";
 import { caseSchema, caseVersionSchema } from "../contracts/case";
 import { austinProfile } from "../fixtures/austin";
+import { newSyntheticProfile } from "../navigator/skills/patient-onboarding/conditions";
 import { TrialBridgeApp, type GeographyScope, type TrialBridgeViewState } from "../ui";
 
 type JourneyState = TrialBridgeViewState & { reviewVersion?: number };
@@ -81,7 +82,7 @@ export function DemoJourney() {
   }
 
   function path(caseId = state.caseId) {
-    if (!caseId) throw new Error("Open the Austin example first");
+    if (!caseId) throw new Error("Open a sample profile first");
     return `/api/cases/${encodeURIComponent(caseId)}`;
   }
 
@@ -113,6 +114,24 @@ export function DemoJourney() {
       merge({ ...initialState, busy: true, caseId, version: demo.version, profile: demo.profile }, true);
       await discover(base, "US", 50, demo.profile.condition);
     }, "We couldn't open the example. Please try again."),
+    onOpenCustomProfile: (input: Parameters<typeof newSyntheticProfile>[0]) => run(async () => {
+      const profile = newSyntheticProfile(input);
+      let base: string | undefined;
+      try {
+        const { caseId, version } = caseVersionSchema.parse(await send("/api/cases/demo", "POST", { sampleId: "austin" }));
+        base = path(caseId);
+        const saved = caseSchema.parse(await send(`${base}/profile`, "POST", { baseVersion: version, profile }));
+        if (saved.caseId !== caseId || saved.version !== version + 1) throw new Error("Profile confirmation changed");
+        decisions.current.clear();
+        merge({ ...initialState, busy: true, caseId, version: saved.version, profile: saved.profile }, true);
+        await discover(base, "US", 50, saved.profile.condition);
+      } catch (error) {
+        if (base) await send(base, "DELETE").catch(() => {});
+        decisions.current.clear();
+        setState(initialState);
+        throw error;
+      }
+    }, "We couldn't open the sample profile. Check your choices and try again.", true),
     onResetDemo: () => run(async () => {
       if (state.caseId) {
         try {
@@ -126,9 +145,13 @@ export function DemoJourney() {
     }, "We couldn't reset the demo. Please try again."),
     onUpdateProfile: (patch: Partial<TrialBridgeViewState["profile"]>) => run(async () => {
       const profile = { ...state.profile, ...patch };
-      const saved = caseSchema.parse(await send(`${path()}/profile`, "POST", { baseVersion: state.version, profile }));
+      const saved = caseSchema.parse(await send(`${path()}/profile`, "POST", { baseVersion: state.version, profile }).catch(async (error) => {
+        if (error instanceof Error && "status" in error && error.status === 409) await refresh().catch(() => {});
+        throw error;
+      }));
       merge({ profile: saved.profile, version: saved.version, selectedSiteId: saved.selectedSiteId });
-      if (saved.profile.condition !== state.profile.condition) {
+      if (saved.profile.condition !== state.profile.condition || saved.profile.origin !== state.profile.origin) {
+        merge(await send(`${path()}/view`), true);
         await discover(path(), state.geographyScope, state.radiusMiles, saved.profile.condition);
       } else {
         await refresh();
@@ -201,6 +224,14 @@ export function DemoJourney() {
         return run(() => discover(path(), state.geographyScope, state.radiusMiles, state.profile.condition), "Registry retry failed.");
       }
       if (provider === "claude" || provider === "tavily") return changeCase("retry", { provider });
+    },
+    onAskNavigator: async (topic: "trial" | "care" | "travel") => {
+      let result: { answer: string; sourceUrl?: string } | undefined;
+      await run(async () => {
+        result = await send(`${path()}/navigator`, "POST", { topic });
+      }, "We couldn't answer from the selected site evidence. Please try again.", true);
+      if (!result) throw new Error("The Navigator response is unavailable");
+      return result;
     },
     onRunSkillReplay: () => {
       void run(async () => {

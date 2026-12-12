@@ -15,6 +15,9 @@ import { idSchema, versionSchema } from "../../../contracts/common.ts";
 import { assessmentRequestSchema, scenarioRequestSchema } from "../../../contracts/reasoning.ts";
 import { discoveryRequestSchema, resourcesRequestSchema, type Site } from "../../../contracts/research.ts";
 import type { Scenario, TravelReplanResult } from "../../../contracts/travel.ts";
+import { austinProfile } from "../../../fixtures/austin.ts";
+import { publicCondition, publicOrigin, publicStage } from "../../../navigator/skills/patient-onboarding/conditions.ts";
+import { planningQuotes, planningScenario } from "../../../navigator/skills/trip-planning/index.ts";
 import { previewPatch } from "../../../reasoning/index.ts";
 import type { NavigatorRole } from "../../../reasoning/navigator.ts";
 import { compareSkillReplay, proposeSkillCorrection } from "../../../skills/propose.ts";
@@ -27,7 +30,7 @@ import type { getSession } from "./session.ts";
 import { skillForEvent } from "../skills.ts";
 import { dateScenario, sampleQuotes, simulatedBenefit } from "./fixtures.ts";
 import {
-  invalidateResearch, liveEvidence, newResearch, researchSite, researchSupport, reviewWorkers,
+  clearRegistry, invalidateResearch, liveEvidence, newResearch, researchSite, researchSupport, reviewWorkers,
   runResearchJobs, searchRegistry, searchSupport, viewSites, viewSupport,
   type RecordSkill,
 } from "./research.ts";
@@ -38,7 +41,7 @@ type Trip = {
   preview?: Preview;
   prior?: { caseVersion: number; scenario: Scenario; profile: DemoCase["profile"] };
 };
-type ProposalLink = { siteId: string; proposal: Proposal; visitIds: string[]; stayId?: string; invalidated: boolean };
+type ProposalLink = { siteId: string; proposal: Proposal; visitIds: string[]; stayId?: string; invalidated: boolean; retired?: boolean };
 
 export function newWorkflow({ faults = [] }: { faults?: readonly "timeout"[] } = {}) {
   return {
@@ -68,7 +71,10 @@ function ownedSite(workflow: Workflow, id: string) {
 function tripFor(workflow: Workflow, demo: DemoCase, site: Site): Trip {
   let trip = workflow.trips.get(site.id);
   if (!trip) {
-    trip = { scenario: dateScenario(site, demo.version, demo.profile.preferences.budgetPerTripCents) };
+    const { budgetPerTripCents, caregiver } = demo.profile.preferences;
+    const isLive = researchSite(workflow.research, site.id)?.source.mode === "live";
+    trip = { scenario: isLive ? planningScenario(site, demo.version, budgetPerTripCents, caregiver) :
+      dateScenario(site, demo.version, budgetPerTripCents) };
     workflow.trips.set(site.id, trip);
   }
   return trip;
@@ -145,15 +151,17 @@ function clearLodging(workflow: Workflow) {
 
 function readTimeline(workflow: Workflow, demo: DemoCase): Timeline {
   const action = getTimeline(workflow.actions, actionContext(workflow, demo));
-  const actionUnresolved = action.unresolved.filter((reason) => !reason.endsWith("Review the simulated proposal."));
+  const actionUnresolved = action.unresolved.filter((reason) => !reason.endsWith("Review the simulated proposal.") &&
+    !workflow.links.get(reason.split(":", 1)[0])?.retired);
   for (const [id, link] of workflow.links) {
-    if (getProposal(workflow.actions, actionContext(workflow, demo, link), id)?.state === "review") {
+    if (!link.retired && getProposal(workflow.actions, actionContext(workflow, demo, link), id)?.state === "review") {
       actionUnresolved.push(`${id}: Review the simulated proposal.`);
     }
   }
   return {
     ...action, unresolved: actionUnresolved,
-    events: [...workflow.skillEvents, ...action.events].sort((left, right) => left.at.localeCompare(right.at)),
+    events: [...workflow.skillEvents, ...action.events.filter(({ proposalId }) =>
+      !proposalId || !workflow.links.get(proposalId)?.retired)].sort((left, right) => left.at.localeCompare(right.at)),
   };
 }
 
@@ -162,7 +170,7 @@ function recordSkill(workflow: Workflow): RecordSkill {
     if (workflow.skillEvents.length >= 100) workflow.skillEvents.shift();
     workflow.skillEvents.push({
       id: randomUUID(), at: new Date().toISOString(), kind: "skill", proposalId: null,
-      reason: [`${skill.id}@${skill.version}`, "synthetic", decision, ...sources.slice(0, 12)].join(" · "),
+      reason: [`${skill.id}@${skill.version}`, "synthetic", decision, ...(sources.length ? [`${sources.length} sources`] : [])].join(" · "),
     });
   };
 }
@@ -196,7 +204,10 @@ function invalidate(workflow: Workflow, ids: readonly string[]) {
 }
 
 function quoteFor(workflow: Workflow, demo: DemoCase, site: Site, scenario: Scenario) {
-  return sampleQuotes(scenario, site, workflow.research.mode === "snapshot", demo.profile.preferences.accessibleRoomRequested);
+  const accessible = demo.profile.preferences.accessibleRoomRequested;
+  return researchSite(workflow.research, site.id)?.source.mode === "live"
+    ? planningQuotes(scenario, accessible)
+    : sampleQuotes(scenario, site, workflow.research.mode === "snapshot", accessible);
 }
 
 function scenarioPreview(workflow: Workflow, demo: DemoCase, input: unknown) {
@@ -227,7 +238,7 @@ function scenarioPreview(workflow: Workflow, demo: DemoCase, input: unknown) {
     beforePartial: result.before.completeness === "lower_bound", afterPartial: result.after.completeness === "lower_bound",
     affectedVisits: result.changedVisitIds, missingFacts: result.after.missingItems, clinicalReviewRequired: false,
     staleProposalIds: result.staleProposalIds, remainingConstraints: result.after.remainingConstraints,
-    visits: result.scenario.visits, budgetCents: result.scenario.budget.amountCents,
+    visits: result.scenario.visits, budgetCents: result.scenario.budget.amountCents || undefined,
   };
   trip.preview = { baseVersion: demo.version, result, display };
   recordSkill(workflow)(skill, "preview");
@@ -248,6 +259,7 @@ function view(workflow: Workflow, demo: DemoCase) {
   const benefit = benefits.sections;
   const timeline = readTimeline(workflow, demo);
   const proposals: TrialBridgeViewState["proposals"] = [...workflow.links.values()].flatMap((link) => {
+    if (link.retired) return [];
     const current = getProposal(workflow.actions, actionContext(workflow, demo, link), link.proposal.id);
     return current ? [{
       id: current.id, kind: current.kind === "payer" ? "insurer" : current.kind,
@@ -266,8 +278,8 @@ function view(workflow: Workflow, demo: DemoCase) {
     const quotes = quoteFor(workflow, demo, lookup.site, trip.scenario);
     const total = priceTrip({ scenario: trip.scenario, quotes });
     travelBySite[id] = {
-      ...total, partial: total.completeness === "lower_bound", budgetFit: total.budgetStatus,
-      accessibilityVerified: false, budgetCents: trip.scenario.budget.amountCents,
+      ...total, partial: total.completeness === "lower_bound", budgetFit: trip.scenario.budget.amountCents ? total.budgetStatus : "undetermined",
+      accessibilityVerified: false, budgetCents: trip.scenario.budget.amountCents || undefined,
       budgetPeriod: `${trip.scenario.budget.startDate} to ${trip.scenario.budget.endDate}`,
       lines: quotes.flatMap(({ lines }) => lines), visits: trip.scenario.visits,
       mode: quotes[0].mode, provider: quotes[0].provider, expiresAt: quotes[0].expiresAt,
@@ -296,17 +308,16 @@ function view(workflow: Workflow, demo: DemoCase) {
   const care = run.jobs.get("care");
   const careQuestions = care?.role === "care" && care.status !== "stale" ? care.output.questions : [];
   const unresolved = [...timeline.unresolved, ...(criteria?.questions ?? []), ...(support?.questions ?? []), ...careQuestions];
-  if (!run.conditionSupported) unresolved.push("Use the Austin sample condition to search the registry.");
   if (id && run.liveRequested && !run.tavilyBudget.remaining) {
     unresolved.push("Tavily reached this sample’s search limit. Reset the demo to begin a new run.");
   }
   return {
     caseId: demo.caseId, profile: demo.profile, version: demo.version, synthetic: true as const,
-    geographyScope: scope[run.region], radiusMiles: run.radiusMiles, sites: viewSites(run),
+    geographyScope: scope[run.region], radiusMiles: run.radiusMiles, sites: viewSites(run, demo.profile.origin),
     studyCount: run.studies.size, sitesPartial: run.partial, nextCursor: run.nextCursor, selectedSiteId: id,
     findingsBySite: Object.fromEntries([...run.criteria].map(([siteId, assessment]) => [siteId, assessment.views])),
     supportResourcesBySite,
-    benefitsBySite: id ? { [id]: {
+    benefitsBySite: id && run.mode === "snapshot" ? { [id]: {
       overallState: benefits.state, observedAt: benefit.benefits.observedAt, source: "Sample payer and sponsor evidence",
       benefitInfo: ["Sample plan active.", ...benefit.benefits.unknown],
       trialQuestions: benefit.trialQuestions.unknown,
@@ -318,7 +329,8 @@ function view(workflow: Workflow, demo: DemoCase) {
     providerModes: {
       registry: run.mode, tavily: support?.result.mode ?? (run.liveRequested ? "unavailable" : "snapshot"),
       claude: claudeMode,
-      outreach: "simulated", benefits: "simulated", travel: "simulated",
+      outreach: "simulated", benefits: run.liveRequested ? "unavailable" : "simulated",
+      travel: run.liveRequested ? "unavailable" : "simulated",
     },
     unresolved, reviewVersion: workflow.reviewVersion,
   } satisfies Omit<TrialBridgeViewState, "comparedSiteIds" | "sortBy" | "skillReplay"> & { reviewVersion: number };
@@ -341,7 +353,8 @@ export function decideProposal(session: ActiveCase, id: string, input: unknown) 
   const context = actionContext(workflow, demo, link);
   skillForEvent("inquiry-requested");
   const result = decide(workflow.actions, context, id, request);
-  if (result.status === 200 && result.receipt.state === "confirmed" && demo.permissions.localSimulation) {
+  if (result.status === 200 && result.receipt.state === "confirmed" && demo.permissions.localSimulation &&
+      !workflow.research.liveRequested) {
     appendEvent(workflow.actions, context, { kind: "reply", proposalId: id, body: "Synthetic simulator reply." });
   }
   return result.status === 200 ? { ...result, receipt: decisionReceiptSchema.parse(result.receipt) } : result;
@@ -383,7 +396,8 @@ export async function mutateWorkflow(
       case "discover": {
         // Mode hints from the browser cannot select server configuration.
         const request = discoveryRequestSchema.strip().parse(input);
-        if (request.condition !== demo.profile.condition) throw refuse(422);
+        const term = publicCondition(request.condition);
+        if (!term || term !== publicCondition(demo.profile.condition) || !publicOrigin(demo.profile.origin)) throw refuse(422);
         if (request.cursor === undefined) {
           clearLodging(workflow);
           invalidateResearch(run);
@@ -398,14 +412,24 @@ export async function mutateWorkflow(
           run.details.clear();
           for (const trip of workflow.trips.values()) trip.preview = undefined;
         }
-        const result = await searchRegistry(run, request, record);
+        const result = await searchRegistry(run, request, demo.profile, record);
         workflow.reviewVersion++;
         return result;
       }
       case "profile": {
         const data = z.object({ baseVersion: versionSchema, profile: profileSchema }).strict().parse(input);
         if (data.baseVersion !== demo.version) throw refuse(409);
-        demo.profile = { ...data.profile, id: demo.profile.id, synthetic: true, visitConfirmed: false };
+        const condition = publicCondition(data.profile.condition);
+        const publicCity = publicOrigin(data.profile.origin);
+        if (!condition || !publicCity || data.profile.ageYears < 1 || data.profile.ageYears > 120) throw refuse(422);
+        const origin = `${publicCity.city}, ${publicCity.state}`;
+        const customBootstrap = demo.profile.id === austinProfile.id && data.profile.id === "custom-demo";
+        const scopeChanged = demo.profile.condition !== condition || demo.profile.origin !== origin || customBootstrap;
+        const profileId = demo.profile.id === austinProfile.id && scopeChanged ? `synthetic-${randomUUID()}` : demo.profile.id;
+        demo.profile = {
+          ...data.profile, condition, origin, stage: publicStage(data.profile.stage) ?? "",
+          id: profileId, synthetic: true, visitConfirmed: false,
+        };
         demo.version++;
         demo.profileVersion++;
         clearLodging(workflow);
@@ -416,6 +440,14 @@ export async function mutateWorkflow(
         invalidate(workflow, [...workflow.links.keys()]);
         run.criteria.clear();
         invalidateResearch(run);
+        if (scopeChanged) {
+          clearRegistry(run);
+          run.details.clear();
+          run.support.clear();
+          run.supportSearches.clear();
+          workflow.skillEvents.length = 0;
+          for (const link of workflow.links.values()) link.retired = true;
+        }
         return demo;
       }
       case "selection": {
@@ -462,6 +494,28 @@ export async function mutateWorkflow(
           }
         }
         return view(workflow, demo);
+      }
+      case "navigator": {
+        const { topic } = z.object({ topic: z.enum(["trial", "care", "travel"]) }).strict().parse(input);
+        const siteId = demo.selectedSiteId;
+        if (!siteId) return { answer: "Select a trial site so we can look at its public information." };
+        const lookup = ownedSite(workflow, siteId);
+        const role = topic === "trial" ? "clinical" : topic;
+        if (!run.jobs.has(role)) await runJobs(lookup, [role]);
+        const job = run.jobs.get(role);
+        if (job?.role === "clinical" && job.status !== "stale") {
+          const finding = job.output.findings.find(({ state }) => state === "supports" || state === "possible_conflict");
+          const source = finding && job.output.evidence.find(({ id }) => finding.evidenceIds.includes(id));
+          if (finding && source?.url) return { answer: finding.explanation, sourceUrl: source.url };
+          return { answer: job.output.questions[0] ?? "Which published criteria should the study team review?" };
+        }
+        if (job?.role === "care" && job.status !== "stale") {
+          return { answer: job.output.questions[0] ?? "Who can explain the steps and support for this study?" };
+        }
+        const support = run.support.get(siteId);
+        const claim = support?.claims[0];
+        return claim?.source.url ? { answer: claim.claim, sourceUrl: claim.source.url } :
+          { answer: support?.questions[0] ?? "What travel assistance is available at this destination?" };
       }
       case "scenarios":
         return scenarioPreview(workflow, demo, input);
