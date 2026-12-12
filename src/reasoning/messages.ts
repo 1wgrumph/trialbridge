@@ -18,7 +18,11 @@ export interface ClaudeContext {
 const message = z.object({
   role: z.literal("assistant"),
   stop_reason: z.literal("end_turn"),
-  content: z.tuple([z.object({ type: z.literal("text"), text: z.string().max(24_000) })]),
+  content: z.array(z.discriminatedUnion("type", [
+    z.object({ type: z.literal("text"), text: z.string().max(24_000) }),
+    z.object({ type: z.literal("thinking"), thinking: z.string(), signature: z.string() }),
+    z.object({ type: z.literal("redacted_thinking"), data: z.string() }),
+  ])),
 });
 
 function format(schema: z.ZodType) {
@@ -28,6 +32,8 @@ function format(schema: z.ZodType) {
       delete jsonSchema.minLength;
       delete jsonSchema.maxLength;
       delete jsonSchema.maxItems;
+      delete jsonSchema.minimum;
+      delete jsonSchema.maximum;
     },
   });
 }
@@ -71,13 +77,12 @@ export async function structuredMessage<T>(
         }),
       });
       if (!response.ok) return;
-      canRepair = options === undefined;
-      const body = await response.json();
-      if (options && body?.stop_reason !== "end_turn") return;
+      const envelope = message.safeParse(await response.json());
+      if (!envelope.success) return;
+      const texts = envelope.data.content.filter((block) => block.type === "text");
+      if (texts.length !== 1 || options?.isCurrent() === false) return;
       canRepair = true;
-      const envelope = message.safeParse(body);
-      if (!envelope.success) continue;
-      const parsed = schema.safeParse(JSON.parse(envelope.data.content[0].text));
+      const parsed = schema.safeParse(JSON.parse(texts[0].text));
       if (parsed.success && accept(parsed.data)) {
         options?.accepted(parsed.data);
         return parsed.data;

@@ -64,7 +64,8 @@ const scope = (over: Record<string, unknown> = {}) => ({
   caseRunId: "run-A", siteId: "site-1", profileVersion: 1, scenarioVersion: 1, ...over,
 });
 
-const claimText = JSON.stringify({ claims: [{ evidenceId: "ev-sup-1", excerpt: SUPPORT_SENTENCE, claim: SUPPORT_SENTENCE }] });
+// C05: the provider selects sentence 0 of ev-sup-1; the server rebuilds SUPPORT_SENTENCE as the claim.
+const claimText = JSON.stringify({ selections: [{ evidenceId: "ev-sup-1", sentenceIndex: 0 }] });
 const ok = (text: string) => new Response(JSON.stringify({
   role: "assistant", stop_reason: "end_turn", content: [{ type: "text", text }],
 }), { status: 200, headers: { "content-type": "application/json" } });
