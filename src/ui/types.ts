@@ -234,6 +234,7 @@ export interface TrialBridgeViewState {
 type Operation = void | Promise<void>;
 export type CustomProfileInput = Pick<PatientProfile, "condition" | "ageYears" | "origin"> & {
   stage?: string;
+  radiusMiles?: number;
 };
 export type NavigatorTopic = "trial" | "care" | "travel";
 export interface TrialBridgeActions {

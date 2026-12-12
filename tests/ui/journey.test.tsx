@@ -47,8 +47,10 @@ describe("controlled patient journey", () => {
     state.caseId = null;
     const page = render(state);
     expect(page).toContain("Try an Austin example");
-    expect(page).toContain("Choose a cancer type");
-    expect(page).toContain("Start my journey");
+    expect(page).toContain("What can I help you find?");
+    expect(page).toContain("Enter details instead");
+    expect(page).toContain("Dictate your question");
+    expect(page).not.toContain("Age in years");
     expect(page).not.toContain('value="' + state.profile.condition + '"');
     expect(page).not.toContain(state.sites[0].facility);
   });

@@ -1,5 +1,6 @@
 "use client";
 import { useState, useId } from "react";
+import { Dictate } from "./Dictate.tsx";
 import { Icon } from "./Artwork.tsx";
 import { money, place } from "./common.tsx";
 import {
@@ -162,14 +163,20 @@ export function Composer({
                 ? "Choose a topic below to help me understand."
                 : "Study · Care team · Travel"}
           </small>
-          <button
-            type="submit"
-            aria-label={site ? "Ask about this site" : "Ask about these results"}
-            className="tb-primary"
-            disabled={busy || !text.trim()}
-          >
-            <Icon name="arrow" />
-          </button>
+          <div className="tb-inline">
+            <Dictate
+              disabled={busy}
+              onText={(value) => setText((current) => (current + " " + value).trim().slice(0, 400))}
+            />
+            <button
+              type="submit"
+              aria-label={site ? "Ask about this site" : "Ask about these results"}
+              className="tb-primary"
+              disabled={busy || !text.trim()}
+            >
+              <Icon name="arrow" />
+            </button>
+          </div>
         </div>
       </form>
       {site && !checking && <NavigatorQuestions inline onAsk={ask} busy={busy} />}

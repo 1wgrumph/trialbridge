@@ -1157,3 +1157,108 @@ body:has(.tb-chat[open]) {
     margin: 6px 0 8px;
   }
 }
+.tb .tb-intake {
+  max-width: 710px;
+  min-height: calc(90svh - 90px);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 42px 0;
+}
+.tb .tb-intake h1 {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  margin: 0 0 22px;
+  font-size: clamp(1.95rem, 4.4vw, 2.72rem);
+}
+.tb .tb-intake h1 svg {
+  color: var(--teal);
+}
+.tb .tb-return {
+  justify-content: center;
+}
+.tb .tb-intake > .tb-between button {
+  font-size: 0.9rem;
+}
+.tb .tb-composer {
+  position: relative;
+}
+.tb .tb-composer textarea {
+  display: block;
+  width: 100%;
+  padding: 5px 0;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  resize: vertical;
+  font-size: 1.07rem;
+}
+.tb .tb-composer textarea:focus-visible {
+  outline: none;
+}
+.tb .tb-composer .tb-between > .tb-inline {
+  flex-wrap: nowrap;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.tb .tb-composer .tb-dictate button svg {
+  transform: none;
+}
+.tb .tb-composer .tb-dictate button[aria-pressed="true"] {
+  background: var(--mint);
+}
+.tb .tb-dictation-status {
+  position: absolute;
+  top: calc(100% + 54px);
+  left: 0;
+  right: 0;
+  color: var(--deep);
+  background: var(--mint);
+  padding: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: 12px;
+  z-index: 4;
+}
+.tb .tb-dialogue p {
+  margin: 0 0 16px;
+}
+.tb .tb-dialogue .tb-user-message {
+  margin-left: auto;
+  max-width: 85%;
+  background: var(--mint);
+  padding: 10px 16px;
+  border-radius: 18px 18px 4px 18px;
+  width: fit-content;
+  color: var(--ink);
+}
+.tb .tb-dialogue .tb-inline {
+  margin-bottom: 14px;
+}
+.tb .tb-confirm-profile {
+  margin-bottom: 18px;
+}
+.tb .tb-confirm-profile p {
+  margin-bottom: 4px;
+}
+.tb .tb-confirm-profile button {
+  margin-top: 12px;
+  display: flex;
+}
+@media (max-width: 520px) {
+  .tb .tb-intake h1 {
+    font-size: 1.78rem;
+    gap: 8px;
+  }
+  .tb .tb-intake h1 svg {
+    width: 28px;
+  }
+  .tb .tb-intake > .tb-between button {
+    font-size: 0.81rem;
+  }
+}

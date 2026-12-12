@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState, useRef, useId } from "react";
 import { useNavigator } from "./Navigator.tsx";
-import { BridgeLandscape, Icon } from "./Artwork.tsx";
+import { Icon } from "./Artwork.tsx";
 import { Composer } from "./Composer.tsx";
 import { StudyPurpose } from "./StudyPurpose.tsx";
 import { SiteDetailTabs } from "./SiteDetailTabs.tsx";
@@ -9,7 +9,8 @@ import { ScenarioChat } from "./ScenarioChat.tsx";
 import { ApprovalInboxTimeline, SkillImprovementPanel } from "./Activity.tsx";
 import { SiteExplorer } from "./SiteExplorer.tsx";
 import { nextQuestion, recallSteps, rememberStep, type JourneyMemory } from "../navigator/skills/index.ts";
-import { CancerType, GuidedProfile, ProfileSetup, CustomProfileStart } from "./ProfileSetup.tsx";
+import { IntakeChat } from "./IntakeChat.tsx";
+import { GuidedProfile, ProfileSetup, CustomProfileStart } from "./ProfileSetup.tsx";
 import type { ClinicalFinding, CustomProfileInput, TrialBridgeAppProps } from "./types.ts";
 
 const studyFields: [string, RegExp][] = [
@@ -235,58 +236,35 @@ export function Journey(props: TrialBridgeAppProps) {
             onSearch={actions.onOpenCustomProfile ? startCustom : undefined}
             onBack={resetViews}
           />
-        ) : !caseId || home ? (
-          <div className="tb-welcome">
-            <div>
-              <div className="tb-eyebrow">
-                <span />
-                Clinical trial navigator
-              </div>
-              <h1>
-                Find a trial that <em>fits your life.</em>
-              </h1>
-              <p>Explore cancer trials and plan a visit with your care team.</p>
-              {caseId ? (
-                <div className="tb-inline">
-                  <button type="button" className="tb-primary" onClick={() => setHome(false)}>
-                    Resume my journey <Icon name="arrow" />
-                  </button>
-                  <button
-                    type="button"
-                    disabled={state.busy}
-                    onClick={async () => {
-                      await actions.onResetDemo();
-                      resetViews();
-                    }}
-                  >
-                    Reset demo
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <CancerType value={condition} onChange={setCondition} />
-                  <div className="tb-inline tb-start">
-                    <button
-                      type="button"
-                      disabled={state.busy}
-                      className="tb-primary"
-                      onClick={() => setStarter(true)}
-                    >
-                      Start my journey <Icon name="arrow" />
-                    </button>
-                    <button type="button" disabled={state.busy} className="tb-link" onClick={openExample}>
-                      Try an Austin example
-                    </button>
-                  </div>
-                </>
-              )}
-              <div className="tb-inline tb-fine">
-                <Icon name="shield" />
-                Fictional profiles only. No account or medical records needed.
-              </div>
+        ) : !caseId ? (
+          <IntakeChat
+            busy={state.busy}
+            onSearch={actions.onOpenCustomProfile ? startCustom : undefined}
+            onExample={openExample}
+            onForm={(draft) => {
+              setCondition(draft.condition ?? "");
+              setStarter(true);
+            }}
+          />
+        ) : home ? (
+          <section className="tb-intake">
+            <h1>Welcome back</h1>
+            <div className="tb-inline tb-return">
+              <button type="button" className="tb-primary" onClick={() => setHome(false)}>
+                Resume my journey <Icon name="arrow" />
+              </button>
+              <button
+                type="button"
+                disabled={state.busy}
+                onClick={async () => {
+                  await actions.onResetDemo();
+                  resetViews();
+                }}
+              >
+                Reset demo
+              </button>
             </div>
-            <BridgeLandscape />
-          </div>
+          </section>
         ) : null}
         {caseId && (
           <div hidden={home}>

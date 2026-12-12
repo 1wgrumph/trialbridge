@@ -1,5 +1,6 @@
 import { useId } from "react";
 const paths = {
+  microphone: "M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 10v1a7 7 0 0 0 14 0v-1m-7 8v4m-3 0h6",
   bridge: "M2 19h20M2 13h20M4 19V6m16 13V6M2 9h4m12 0h4M4 6c4 8 12 8 16 0M8 11v2m8-2v2",
   pin: "M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 1 1 14 0ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z",
   arrow: "M4 12h16m-6-6 6 6-6 6",
