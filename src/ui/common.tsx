@@ -34,7 +34,7 @@ export function Citation({ url, label, at }: { url?: string; label: string; at?:
       {at && (
         <>
           {" "}
-          · Retrieved <time dateTime={at}>{at.replace("T", " ").replace(/\.\d+Z$/, " UTC")}</time>
+          · Retrieved <time dateTime={at}>{at.replace("T", " ").replace(/(?:\.\d+)?Z$/, " UTC")}</time>
         </>
       )}
     </small>

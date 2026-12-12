@@ -48,8 +48,11 @@ export function Journey(props: TrialBridgeAppProps) {
   const [focus, setFocus] = useState<string | null>(null);
   useEffect(() => {
     if (!focus || editing) return;
-    if (focus === "tb-selected" && !state.selectedSiteId) return;
-    const target = root.current?.querySelector<HTMLElement>('[data-focus="' + focus + '"]');
+    const inbox = focus === "tb-inbox";
+    if (!inbox && focus !== state.selectedSiteId) return;
+    const target = root.current?.querySelector<HTMLElement>(
+      inbox ? '[data-focus="tb-inbox"]' : '[data-focus="tb-selected"]',
+    );
     if (target) {
       target.focus({ preventScroll: true });
       target.scrollIntoView({ block: "start" });
@@ -112,6 +115,7 @@ export function Journey(props: TrialBridgeAppProps) {
                 </button>
                 <button
                   className="tb-link"
+                  disabled={state.busy}
                   aria-label="Reset demo"
                   onClick={async () => {
                     await actions.onResetDemo();
@@ -193,7 +197,7 @@ export function Journey(props: TrialBridgeAppProps) {
                 per trip
               </p>
             </div>
-            <SiteExplorer {...props} onInspect={() => setFocus("tb-selected")} />
+            <SiteExplorer {...props} onInspect={setFocus} />
             <SiteDetailTabs
               {...props}
               key={state.selectedSiteId}

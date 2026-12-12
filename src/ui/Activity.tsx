@@ -245,64 +245,62 @@ export function SkillImprovementPanel({ state, actions }: TrialBridgeAppProps) {
   const replay = state.skillReplay;
   return (
     <section aria-label="Skill improvement replay" className="tb-replay">
-      <details open={replay ? true : undefined}>
-        <summary>How we check support resources</summary>
-        <h2>Support research replay</h2>
-        <p>
-          The baseline mistook an event venue for a patient service. Test a proposed search rule against the
-          same fictional pages. This uses no live requests and changes no deployed rules.
-        </p>
-        <button type="button" onClick={actions.onRunSkillReplay}>
-          Run replay comparison
-        </button>
-        {replay && (
-          <div aria-live="polite">
-            <div className="tb-grid">
-              <div>
-                <h3>
-                  Before · {replay.beforePassed}/{replay.rows.length} passed
-                </h3>
-                <p>A relevant local listing with a matching citation can qualify.</p>
-              </div>
-              <div>
-                <h3>
-                  Proposed · {replay.afterPassed}/{replay.rows.length} passed
-                </h3>
-                <p>Require a public service page. Leave event-only listings unknown.</p>
-              </div>
+      <div className="tb-eyebrow">How we check support resources</div>
+      <h2>Support research replay</h2>
+      <p>
+        The baseline mistook an event venue for a patient service. Test a proposed search rule against the
+        same fictional pages. This uses no live requests and changes no deployed rules.
+      </p>
+      <button type="button" disabled={state.busy} onClick={actions.onRunSkillReplay}>
+        Run replay comparison
+      </button>
+      {replay && (
+        <div aria-live="polite">
+          <div className="tb-grid">
+            <div>
+              <h3>
+                Before · {replay.beforePassed}/{replay.rows.length} passed
+              </h3>
+              <p>A relevant local listing with a matching citation can qualify.</p>
             </div>
-            <table>
-              <thead>
-                <tr>
-                  <th>Example</th>
-                  <th>Before</th>
-                  <th>After</th>
-                </tr>
-              </thead>
-              <tbody>
-                {replay.rows.map((row) => (
-                  <tr key={row.id}>
-                    <th scope="row">{row.label}</th>
-                    <td>
-                      {readable(row.before)} · {row.before === row.expected ? "Pass" : "Fail"}
-                    </td>
-                    <td>
-                      {readable(row.after)} · {row.after === row.expected ? "Pass" : "Fail"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <p>
-              {replay.proposal.failedAssertion} A reviewed version change is required to adopt the proposal.
-            </p>
-            <small>
-              {replay.proposal.skillId} · {replay.proposal.fixtureId} · {replay.proposal.correction} · Base{" "}
-              {replay.proposal.baseDigest}
-            </small>
+            <div>
+              <h3>
+                Proposed · {replay.afterPassed}/{replay.rows.length} passed
+              </h3>
+              <p>Require a public service page. Leave event-only listings unknown.</p>
+            </div>
           </div>
-        )}
-      </details>
+          <table>
+            <thead>
+              <tr>
+                <th>Example</th>
+                <th>Before</th>
+                <th>After</th>
+              </tr>
+            </thead>
+            <tbody>
+              {replay.rows.map((row) => (
+                <tr key={row.id}>
+                  <th scope="row">{row.label}</th>
+                  <td>
+                    {readable(row.before)} · {row.before === row.expected ? "Pass" : "Fail"}
+                  </td>
+                  <td>
+                    {readable(row.after)} · {row.after === row.expected ? "Pass" : "Fail"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p>
+            {replay.proposal.failedAssertion} A reviewed version change is required to adopt the proposal.
+          </p>
+          <small>
+            {replay.proposal.skillId} · {replay.proposal.fixtureId} · {replay.proposal.correction} · Base{" "}
+            {replay.proposal.baseDigest}
+          </small>
+        </div>
+      )}
     </section>
   );
 }

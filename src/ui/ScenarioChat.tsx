@@ -164,47 +164,51 @@ export function ScenarioChat({
           {submitted && <p>{submitted}</p>}
           {preview.answer && <p>{preview.answer}</p>}
           {preview.sourceIds?.length ? <small>Sources · {preview.sourceIds.join(", ")}</small> : null}
-          <h3>What changes</h3>
-          <Items values={preview.changedFields} fallback="No changes proposed." />
-          <div className="tb-between">
-            <div>
-              <small>Before</small>
-              <h3>
-                {preview.beforePartial && "At least "}
-                {money(preview.beforeCents)}
-              </h3>
-            </div>
-            <Icon name="arrow" />
-            <div>
-              <small>After</small>
-              <h3>
-                {preview.afterPartial && "At least "}
-                {money(preview.afterCents)}
-              </h3>
-            </div>
-          </div>
-          {preview.budgetCents != null && (
-            <p>
-              Revised budget · {money(preview.budgetCents)}
-              {preview.afterCents > preview.budgetCents &&
-                " · " + money(preview.afterCents - preview.budgetCents) + " over budget"}
-            </p>
-          )}
-          <h3>Affected visits</h3>
-          <Items values={preview.affectedVisits} fallback="No dates changed." />
-          {preview.visits?.length ? <Schedule visits={preview.visits} /> : null}
-          <h3>Still to confirm</h3>
-          <Items
-            values={[...preview.missingFacts, ...(preview.remainingConstraints ?? [])]}
-            fallback="No open questions listed."
-          />
-          {preview.staleProposalIds?.length ? (
+          {!preview.clinicalReviewRequired && (
             <>
-              <h3>Needs fresh approval</h3>
-              <Items values={preview.staleProposalIds} />
-              <p>Cancellation terms · {quote?.cancellationTerms ?? "Unknown"}</p>
+              <h3>What changes</h3>
+              <Items values={preview.changedFields} fallback="No changes proposed." />
+              <div className="tb-between">
+                <div>
+                  <small>Before</small>
+                  <h3>
+                    {preview.beforePartial && "At least "}
+                    {money(preview.beforeCents)}
+                  </h3>
+                </div>
+                <Icon name="arrow" />
+                <div>
+                  <small>After</small>
+                  <h3>
+                    {preview.afterPartial && "At least "}
+                    {money(preview.afterCents)}
+                  </h3>
+                </div>
+              </div>
+              {preview.budgetCents != null && (
+                <p>
+                  Revised budget · {money(preview.budgetCents)}
+                  {preview.afterCents > preview.budgetCents &&
+                    " · " + money(preview.afterCents - preview.budgetCents) + " over budget"}
+                </p>
+              )}
+              <h3>Affected visits</h3>
+              <Items values={preview.affectedVisits} fallback="No dates changed." />
+              {preview.visits?.length ? <Schedule visits={preview.visits} /> : null}
+              <h3>Still to confirm</h3>
+              <Items
+                values={[...preview.missingFacts, ...(preview.remainingConstraints ?? [])]}
+                fallback="No open questions listed."
+              />
+              {preview.staleProposalIds?.length ? (
+                <>
+                  <h3>Needs fresh approval</h3>
+                  <Items values={preview.staleProposalIds} />
+                  <p>Cancellation terms · {quote?.cancellationTerms ?? "Unknown"}</p>
+                </>
+              ) : null}
             </>
-          ) : null}
+          )}
           {preview.clinicalReviewRequired ? (
             <>
               <p>Review clinical details in the sample profile before making this change.</p>
