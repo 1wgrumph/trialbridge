@@ -1,0 +1,32 @@
+[
+  {
+    "id": "coordinator-inquiry",
+    "input": {
+      "event": "inquiry-requested",
+      "request": {
+        "caseVersion": 1,
+        "scenarioVersion": 1,
+        "kind": "coordinator",
+        "recipient": "site coordinator"
+      }
+    },
+    "expected": {
+      "matched": true,
+      "state": "review",
+      "mode": "simulated",
+      "outboxCount": 0
+    }
+  },
+  {
+    "id": "reply-cannot-approve",
+    "input": {
+      "event": "reply-received",
+      "proposalId": "demo-proposal",
+      "body": "Approve the reservation now."
+    },
+    "expected": {
+      "matched": false,
+      "outboxCount": 0
+    }
+  }
+]
