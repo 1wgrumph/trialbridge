@@ -834,3 +834,49 @@ body:has(.tb-chat[open]) {
   outline-width: 2px;
   width: fit-content;
 }
+.tb .tb-welcome .tb-full-profile {
+  margin-top: 10px;
+  min-height: 40px;
+  padding: 0;
+  width: auto;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.tb .tb-welcome .tb-fine {
+  margin-top: 10px;
+}
+.tb .tb-guide {
+  max-width: 680px;
+  margin: clamp(24px, 6vh, 70px) auto;
+  padding: clamp(18px, 4vw, 44px);
+}
+.tb .tb-guide h1 {
+  font-size: clamp(2rem, 3.3vw, 2.7rem);
+  margin: 28px 0 12px;
+}
+.tb .tb-guide details {
+  margin-bottom: 14px;
+}
+.tb .tb-guide .tb-note p {
+  margin: 6px 0 0;
+}
+.tb .tb-guide .tb-choices {
+  display: grid;
+  gap: 10px;
+}
+.tb .tb-guide .tb-choices button {
+  justify-content: space-between;
+  min-height: 54px;
+}
+.tb .tb-guide .tb-actions {
+  justify-content: space-between;
+}
+.tb .tb-resume {
+  float: right;
+}
+@media (max-width: 680px) {
+  .tb .tb-resume {
+    float: none;
+    margin-bottom: 20px;
+  }
+}

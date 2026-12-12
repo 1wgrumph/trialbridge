@@ -1,7 +1,10 @@
 "use client";
 
-import { useId, useState } from "react";
-import type { PatientProfile, TrialBridgeAppProps } from "./types.ts";
+import { useEffect, useId, useRef, useState } from "react";
+import { answerPatch, nextQuestion } from "../navigator/skills/index.ts";
+import { Icon } from "./Artwork.tsx";
+import { Citation } from "./common.tsx";
+import type { ClinicalFinding, PatientProfile, TrialBridgeAppProps } from "./types.ts";
 
 const steps = ["About this sample", "Tests and results", "Treatment history", "Travel and meals"];
 
@@ -290,7 +293,11 @@ export function ProfileSetup({ state, actions, onClose }: TrialBridgeAppProps & 
               onChange={(currentTherapy) => patch({ currentTherapy })}
             />
             <Optional
-              label="Supplements, separated by commas"
+              label={
+                draft.supplements?.length === 0
+                  ? "Supplements · None reported"
+                  : "Supplements, separated by commas"
+              }
               value={draft.supplements?.join(",") ?? null}
               onChange={(value) => patch({ supplements: value?.split(",") ?? null })}
             />
@@ -371,7 +378,11 @@ export function ProfileSetup({ state, actions, onClose }: TrialBridgeAppProps & 
             onChange={(diet) => preferences({ diet: diet ?? "" })}
           />
           <Optional
-            label="Food allergies, separated by commas"
+            label={
+              prefs.foodAllergies?.length === 0
+                ? "Food allergies · None reported"
+                : "Food allergies, separated by commas"
+            }
             value={prefs.foodAllergies?.join(",") ?? null}
             onChange={(value) => preferences({ foodAllergies: value?.split(",") ?? null })}
           />
@@ -410,5 +421,151 @@ export function ProfileSetup({ state, actions, onClose }: TrialBridgeAppProps & 
         </button>
       </div>
     </form>
+  );
+}
+
+interface GuidedProfileProps extends TrialBridgeAppProps {
+  question: ReturnType<typeof nextQuestion>;
+  evidence?: ClinicalFinding;
+  onStep(key: string, outcome: "answered" | "skipped" | "unknown"): void;
+  onPause(): void;
+}
+
+export function GuidedProfile({ state, actions, question, evidence, onStep, onPause }: GuidedProfileProps) {
+  const [choice, setChoice] = useState<string | null | undefined>(undefined);
+  const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    heading.current?.focus();
+  }, []);
+  async function confirm() {
+    if (!question || choice === undefined || pending) return;
+    const patch = answerPatch(state.profile, question.key, choice);
+    if (choice !== null && !Object.keys(patch).length) {
+      setFailed(true);
+      return;
+    }
+    setPending(true);
+    setFailed(false);
+    try {
+      if (Object.keys(patch).length) await actions.onUpdateProfile(patch);
+      onStep(question.key, choice === null ? "unknown" : "answered");
+    } catch {
+      setFailed(true);
+    } finally {
+      setPending(false);
+    }
+  }
+  const blocked = state.busy || pending;
+  return (
+    <section className="tb-card tb-guide" aria-label="Guided sample profile">
+      <div className="tb-between">
+        <span className="tb-eyebrow">
+          <Icon name="profile" />
+          Sample profile
+        </span>
+        {question && (
+          <button className="tb-link" type="button" disabled={pending} onClick={onPause}>
+            Pause for now
+          </button>
+        )}
+      </div>
+      <p>
+        {state.profile.condition} · {state.profile.origin}
+      </p>
+      <h1 tabIndex={-1} ref={heading}>
+        {question?.prompt ?? "You can explore sites now."}
+      </h1>
+      {question ? (
+        <>
+          <details>
+            <summary>Why we ask</summary>
+            <p>{question.why}</p>
+            {evidence && (
+              <>
+                <blockquote>{evidence.sourcePassage}</blockquote>
+                <Citation
+                  url={evidence.sourceUrl}
+                  label={evidence.evidenceIds.join(" · ")}
+                  at={evidence.retrievedAt}
+                />
+              </>
+            )}
+          </details>
+          {choice === undefined ? (
+            <>
+              <p>Choose a fictional answer. You can skip this question.</p>
+              <div className="tb-choices">
+                {question.options?.map((option) => (
+                  <button key={option} type="button" onClick={() => setChoice(option)}>
+                    {option}
+                    <Icon name="arrow" />
+                  </button>
+                ))}
+              </div>
+              <div className="tb-inline tb-actions">
+                <button type="button" className="tb-link" onClick={() => setChoice(null)}>
+                  I don't know
+                </button>
+                <button type="button" className="tb-link" onClick={() => onStep(question.key, "skipped")}>
+                  Skip
+                </button>
+              </div>
+            </>
+          ) : (
+            <div aria-live="polite">
+              <div className="tb-note">
+                <Icon name="edit" />
+                <div>
+                  <strong>{choice ?? "Unknown"}</strong>
+                  <p>
+                    {choice === null
+                      ? "This answer will stay unknown."
+                      : "Confirm this answer to update the sample profile."}
+                  </p>
+                </div>
+              </div>
+              <div className="tb-inline tb-actions">
+                <button className="tb-primary" type="button" disabled={blocked} onClick={confirm}>
+                  Confirm answer
+                </button>
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => {
+                    setChoice(undefined);
+                    setFailed(false);
+                  }}
+                >
+                  Change answer
+                </button>
+              </div>
+              {failed && <p role="alert">We couldn't confirm that answer. Please try again.</p>}
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          <p>
+            The next step is to compare sites. Any unanswered details stay unknown until you choose to edit
+            the profile.
+          </p>
+          <button type="button" className="tb-primary" onClick={onPause}>
+            Explore trial sites <Icon name="arrow" />
+          </button>
+        </>
+      )}
+      <div className="tb-fine tb-inline" role="status">
+        <Icon name="map" />
+        {pending
+          ? "Saving your answer…"
+          : state.busy
+            ? "Checking for trial sites…"
+            : state.providerModes.registry === "unavailable"
+              ? "Registry unavailable. You can retry from the site list."
+              : state.sites.length + " sites shown · " + state.studyCount + " studies"}
+      </div>
+    </section>
   );
 }

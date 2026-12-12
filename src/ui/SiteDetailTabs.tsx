@@ -358,7 +358,8 @@ export function SiteDetailTabs({
   actions,
   onProposal,
   onReplan,
-}: TrialBridgeAppProps & { onProposal?(): void; onReplan?(): void }) {
+  onStudyQuestion,
+}: TrialBridgeAppProps & { onProposal?(): void; onReplan?(): void; onStudyQuestion?(): void }) {
   const site = state.sites.find((item) => item.id === state.selectedSiteId);
   const panelId = useId();
   const [tab, setTab] = useState(0);
@@ -488,12 +489,23 @@ export function SiteDetailTabs({
             <h3>Meal and lodging needs</h3>
             <p>
               {prefs.diet || "Meal preference unknown"} · Allergies{" "}
-              {prefs.foodAllergies?.join(", ") ?? "unknown"} ·{" "}
-              {prefs.accessibleRoomRequested ? "Accessible room requested" : "No accessible room requested"}
+              {prefs.foodAllergies?.length === 0
+                ? "none reported"
+                : (prefs.foodAllergies?.join(", ") ?? "unknown")}{" "}
+              · {prefs.accessibleRoomRequested ? "Accessible room requested" : "No accessible room requested"}
             </p>
           </>
         )}
-        {tab === 1 && <Criteria findings={state.findingsBySite[site.id]} />}
+        {tab === 1 && (
+          <>
+            {onStudyQuestion && (
+              <button className="tb-primary" type="button" onClick={onStudyQuestion}>
+                Answer a study question <Icon name="arrow" />
+              </button>
+            )}
+            <Criteria findings={state.findingsBySite[site.id]} />
+          </>
+        )}
         {tab === 2 && <Benefits summary={state.benefitsBySite[site.id]} quote={quote} />}
         {tab === 3 && (
           <>

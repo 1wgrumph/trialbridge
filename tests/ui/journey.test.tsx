@@ -42,8 +42,17 @@ describe("controlled patient journey", () => {
     const page = render(state);
     expect(page).toContain("Try an Austin example");
     expect(page).toContain("Build a sample profile");
+    expect(page).toContain("Start my journey");
     expect(page).not.toContain(state.profile.condition);
     expect(page).not.toContain(state.sites[0].facility);
+  });
+
+  it("distinguishes reported absence of allergies from an unanswered question", () => {
+    const state = createAustinDemoViewState();
+    state.selectedSiteId = state.sites[0].id;
+    expect(render(state)).toContain("Allergies unknown");
+    state.profile.preferences.foodAllergies = [];
+    expect(render(state)).toContain("Allergies none reported");
   });
 
   it("keeps list-only sites, independent site status and partial counts", () => {
