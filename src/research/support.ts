@@ -50,7 +50,8 @@ const words = (value: string) =>
   value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 function selectResources(
-  results: SearchResult[], site: Site, requested: ResourcesRequest["categories"], retrievedAt: string, apiKey: string,
+  results: SearchResult[], site: Site, facilityName: string, requested: ResourcesRequest["categories"],
+  retrievedAt: string, apiKey: string,
 ): ResourcesResult {
   const resources: Resource[] = [];
   const evidence: Evidence[] = [];
@@ -58,7 +59,7 @@ function selectResources(
   const city = words(site.city);
   const state = words(stateName(site.state));
   const postal = stateCode(site.state);
-  const facility = words(site.facility);
+  const facility = words(facilityName);
   for (const { title, url, content } of results) {
     const source = safeUrl(url);
     const excerpt = content.slice(0, 1000).trim();
@@ -91,7 +92,8 @@ export async function findSupport(input: ResourcesRequest, options: SupportOptio
     throw new Error("Destination does not match the selected public site");
   }
 
-  const destination = [site.facility, site.city, site.state].filter((value): value is string => Boolean(value));
+  const facilityName = site.facility.replace(/\p{Zs}*\/ID#\p{Zs}*[0-9]+\p{Zs}*$/u, "");
+  const destination = [facilityName, site.city, ...(site.state ? [site.state] : [])];
   if (destination.some((value) => !publicTerm.test(value) || !words(value) ||
     bareUrl.test(value.normalize("NFKC")) || credential.test(value) || instructions.test(value))) {
     throw new Error("Invalid public destination");
@@ -104,5 +106,5 @@ export async function findSupport(input: ResourcesRequest, options: SupportOptio
   const outcome = await searchTavily(query, apiKey, options.fetch ?? fetch);
   if (outcome.status !== "ok") return unavailable(outcome.status === "before-send");
   const retrievedAt = (options.now ?? (() => new Date()))().toISOString();
-  return selectResources(outcome.results, site, requested, retrievedAt, apiKey);
+  return selectResources(outcome.results, site, facilityName, requested, retrievedAt, apiKey);
 }
