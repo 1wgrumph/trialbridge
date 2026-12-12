@@ -691,7 +691,10 @@ interface GuidedProfileProps extends TrialBridgeAppProps {
   onPause(): void;
 }
 
+const unknownHelp =
+  "This leaves the question unanswered. Your saved details stay the same. You can ask your care team later.";
 export function GuidedProfile({ state, actions, question, evidence, onStep, onPause }: GuidedProfileProps) {
+  const hint = useId();
   const [choice, setChoice] = useState<string | null | undefined>(undefined);
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -765,9 +768,19 @@ export function GuidedProfile({ state, actions, question, evidence, onStep, onPa
                 ))}
               </div>
               <div className="tb-inline tb-actions">
-                <button type="button" className="tb-link" onClick={() => setChoice(null)}>
-                  I don't know
-                </button>
+                <div className="tb-unknown">
+                  <button
+                    type="button"
+                    aria-describedby={hint}
+                    className="tb-link"
+                    onClick={() => setChoice(null)}
+                  >
+                    I don't know
+                  </button>
+                  <span role="tooltip" id={hint}>
+                    {unknownHelp}
+                  </span>
+                </div>
                 <button type="button" className="tb-link" onClick={() => onStep(question.key, "skipped")}>
                   Skip
                 </button>
@@ -779,11 +792,7 @@ export function GuidedProfile({ state, actions, question, evidence, onStep, onPa
                 <Icon name="edit" />
                 <div>
                   <strong>{choice ?? "Unknown"}</strong>
-                  <p>
-                    {choice === null
-                      ? "This answer will stay unknown."
-                      : "Confirm this answer to update the sample profile."}
-                  </p>
+                  <p>{choice === null ? unknownHelp : "Confirm this answer to update the sample profile."}</p>
                 </div>
               </div>
               <div className="tb-inline tb-actions">

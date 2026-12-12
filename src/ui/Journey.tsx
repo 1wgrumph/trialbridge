@@ -2,55 +2,14 @@
 import { useCallback, useEffect, useState, useRef, useId } from "react";
 import { useNavigator } from "./Navigator.tsx";
 import { BridgeLandscape, Icon } from "./Artwork.tsx";
-import { money, readable } from "./common.tsx";
+import { money } from "./common.tsx";
 import { SiteDetailTabs } from "./SiteDetailTabs.tsx";
 import { ScenarioChat } from "./ScenarioChat.tsx";
 import { ApprovalInboxTimeline, SkillImprovementPanel } from "./Activity.tsx";
 import { SiteExplorer } from "./SiteExplorer.tsx";
 import { nextQuestion, recallSteps, rememberStep, type JourneyMemory } from "../navigator/skills/index.ts";
 import { GuidedProfile, ProfileSetup, CustomProfileStart } from "./ProfileSetup.tsx";
-import type { ClinicalFinding, CustomProfileInput, ProviderKey, TrialBridgeAppProps } from "./types.ts";
-
-const providers: Record<ProviderKey, string> = {
-  registry: "ClinicalTrials.gov",
-  tavily: "Tavily",
-  claude: "Claude",
-  outreach: "Outreach",
-  benefits: "Benefits",
-  travel: "Travel",
-};
-export function ProviderModeBar({ state, actions }: TrialBridgeAppProps) {
-  if (!state.caseId) return null;
-  const site = state.selectedSiteId;
-  const requested: ProviderKey[] = ["registry"];
-  if (site) {
-    requested.push("tavily", "claude");
-    if (state.benefitsBySite[site]) requested.push("benefits");
-    if (state.travelBySite[site]) requested.push("travel");
-  }
-  if (state.proposals.length) requested.push("outreach");
-  return (
-    <section aria-label="Provider modes" className="tb-providers">
-      {requested.map((key) => {
-        const mode = state.providerModes[key];
-        if (state.busy && mode === "unavailable") return null;
-        const retryable = key === "registry" || key === "tavily" || key === "claude";
-        return (
-          <div key={key} data-mode={mode}>
-            <span>
-              {providers[key]} · {readable(mode)}
-            </span>
-            {retryable && mode === "unavailable" && (
-              <button type="button" className="tb-link" onClick={() => actions.onRetryProvider(key)}>
-                Retry {providers[key]}
-              </button>
-            )}
-          </div>
-        );
-      })}
-    </section>
-  );
-}
+import type { ClinicalFinding, CustomProfileInput, TrialBridgeAppProps } from "./types.ts";
 
 const studyFields: [string, RegExp][] = [
   ["BRCA", /\bBRCA\b/i],
@@ -83,6 +42,7 @@ export function Journey(props: TrialBridgeAppProps) {
   const navigator = useNavigator(props);
   const mainId = useId();
   const root = useRef<HTMLDivElement>(null);
+  const [home, setHome] = useState(false);
   const [editing, setEditing] = useState(false);
   const [starter, setStarter] = useState<"guided" | "profile" | null>(null);
   const [memory, setMemory] = useState<JourneyMemory | null>(null);
@@ -121,6 +81,7 @@ export function Journey(props: TrialBridgeAppProps) {
     }
   }, [focus, editing, state.selectedSiteId]);
   const resetViews = useCallback(() => {
+    setHome(false);
     setStarter(null);
     setGuide(null);
     setPause(null);
@@ -158,16 +119,26 @@ export function Journey(props: TrialBridgeAppProps) {
       <header className="tb-header">
         <div className="tb-wrap tb-between">
           <div className="tb-inline tb-identity">
-            <div className="tb-brand">
+            <button
+              type="button"
+              className="tb-brand"
+              aria-label="TrialBridge home"
+              onClick={() => {
+                setChat(null);
+                setFocus(null);
+                setStarter(null);
+                setHome(Boolean(caseId));
+                window.scrollTo(0, 0);
+              }}
+            >
               <span>
                 <Icon name="bridge" size={30} />
               </span>
               TrialBridge
-            </div>
-            <span className="tb-demo">Synthetic demo</span>
+            </button>
           </div>
           <div className="tb-inline tb-controls">
-            {caseId && (
+            {caseId && !home && (
               <>
                 <button
                   className="tb-link"
@@ -223,7 +194,7 @@ export function Journey(props: TrialBridgeAppProps) {
         </div>
       </header>
       <main id={mainId} className="tb-wrap" aria-busy={state.busy}>
-        {(state.error || error) && (
+        {!home && (state.error || error) && (
           <p className="tb-note" role="alert">
             {state.error ?? "We couldn't open the example. Please try again."}
           </p>
@@ -234,7 +205,7 @@ export function Journey(props: TrialBridgeAppProps) {
             onSearch={actions.onOpenCustomProfile ? startCustom : undefined}
             onBack={resetViews}
           />
-        ) : !caseId ? (
+        ) : !caseId || home ? (
           <div className="tb-welcome">
             <div>
               <div className="tb-eyebrow">
@@ -248,27 +219,47 @@ export function Journey(props: TrialBridgeAppProps) {
                 Explore cancer trial sites, see what a visit could cost and prepare questions for the care
                 team.
               </p>
-              <div className="tb-inline">
-                <button
-                  type="button"
-                  disabled={state.busy}
-                  className="tb-primary"
-                  onClick={() => setStarter("guided")}
-                >
-                  Start my journey <Icon name="arrow" />
-                </button>
-                <button type="button" disabled={state.busy} onClick={openExample}>
-                  Try an Austin example
-                </button>
-              </div>
-              <button
-                type="button"
-                className="tb-link tb-full-profile"
-                disabled={state.busy}
-                onClick={() => setStarter("profile")}
-              >
-                Build a sample profile
-              </button>
+              {caseId ? (
+                <div className="tb-inline">
+                  <button type="button" className="tb-primary" onClick={() => setHome(false)}>
+                    Resume my journey <Icon name="arrow" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={state.busy}
+                    onClick={async () => {
+                      await actions.onResetDemo();
+                      resetViews();
+                    }}
+                  >
+                    Reset demo
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div className="tb-inline">
+                    <button
+                      type="button"
+                      disabled={state.busy}
+                      className="tb-primary"
+                      onClick={() => setStarter("guided")}
+                    >
+                      Start my journey <Icon name="arrow" />
+                    </button>
+                    <button type="button" disabled={state.busy} onClick={openExample}>
+                      Try an Austin example
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    className="tb-link tb-full-profile"
+                    disabled={state.busy}
+                    onClick={() => setStarter("profile")}
+                  >
+                    Build a sample profile
+                  </button>
+                </>
+              )}
               <div className="tb-inline tb-fine">
                 <Icon name="shield" />
                 Fictional profiles only. No account or medical records needed.
@@ -276,81 +267,79 @@ export function Journey(props: TrialBridgeAppProps) {
             </div>
             <BridgeLandscape />
           </div>
-        ) : guide ? (
-          <GuidedProfile
-            {...props}
-            key={caseId + ":" + (question?.key ?? "complete")}
-            question={question}
-            evidence={question && guide === "study" ? evidence.get(question.key) : undefined}
-            onStep={(key, outcome) => setMemory((current) => rememberStep(current, caseId, key, outcome))}
-            onPause={leaveGuide}
-          />
-        ) : editing ? (
-          <ProfileSetup {...props} onClose={() => setEditing(false)} />
-        ) : (
-          <>
-            <div className="tb-intro">
-              {resume && pause && (
-                <button type="button" className="tb-resume" onClick={() => setGuide(pause.mode)}>
-                  Continue my journey <Icon name="arrow" />
-                </button>
-              )}
-              <div className="tb-eyebrow">
-                <Icon name="pin" />
-                {profile.origin} · Starting point
-              </div>
-              <h1>Explore trial sites</h1>
-              <p>
-                {profile.condition} · {profile.stage || "Stage unknown"} · Age {profile.ageYears} ·{" "}
-                {profile.preferences.budgetPerTripCents
-                  ? `${money(profile.preferences.budgetPerTripCents)} per trip`
-                  : "Trip budget not set"}
-              </p>
-            </div>
-            {!state.selectedSiteId && state.sites.length > 0 && (
-              <p className="tb-location tb-prompt">
-                <Icon name="chat" />
-                Select a site to ask TrialBridge about the study, your next steps or travel help.
-              </p>
-            )}
-            <SiteExplorer {...props} onInspect={setFocus} />
-            <SiteDetailTabs
-              {...props}
-              key={`details-${state.selectedSiteId}`}
-              asking={navigator.pending}
-              onAsk={(topic) => {
-                setChat("chat");
-                void navigator.ask(topic);
-              }}
-              onStudyQuestion={studyQuestion ? () => setGuide("study") : undefined}
-              onProposal={() => setFocus("tb-inbox")}
-              onReplan={() => setChat("form")}
-            />
-            <ApprovalInboxTimeline {...props} />
-            <SkillImprovementPanel {...props} />
-            {chat && (
-              <ScenarioChat
+        ) : null}
+        {caseId && (
+          <div hidden={home}>
+            {guide ? (
+              <GuidedProfile
                 {...props}
-                key={`chat-${state.selectedSiteId}`}
-                conversation={navigator}
-                structured={chat === "form"}
-                onClose={() => setChat(null)}
-                onReview={() => {
-                  setChat(null);
-                  setEditing(true);
-                }}
+                key={caseId + ":" + (question?.key ?? "complete")}
+                question={question}
+                evidence={question && guide === "study" ? evidence.get(question.key) : undefined}
+                onStep={(key, outcome) => setMemory((current) => rememberStep(current, caseId, key, outcome))}
+                onPause={leaveGuide}
               />
+            ) : editing ? (
+              <ProfileSetup {...props} onClose={() => setEditing(false)} />
+            ) : (
+              <>
+                <div className="tb-intro">
+                  {resume && pause && (
+                    <button type="button" className="tb-resume" onClick={() => setGuide(pause.mode)}>
+                      Continue my journey <Icon name="arrow" />
+                    </button>
+                  )}
+                  <div className="tb-eyebrow">
+                    <Icon name="pin" />
+                    {profile.origin} · Starting point
+                  </div>
+                  <h1>Explore trial sites</h1>
+                  <p>
+                    {profile.condition} · {profile.stage || "Stage unknown"} · Age {profile.ageYears} ·{" "}
+                    {profile.preferences.budgetPerTripCents
+                      ? `${money(profile.preferences.budgetPerTripCents)} per trip`
+                      : "Trip budget not set"}
+                  </p>
+                </div>
+                {!state.selectedSiteId && state.sites.length > 0 && (
+                  <p className="tb-location tb-prompt">
+                    <Icon name="chat" />
+                    Select a site to ask TrialBridge about the study, your next steps or travel help.
+                  </p>
+                )}
+                <SiteExplorer {...props} onInspect={setFocus} />
+                <SiteDetailTabs
+                  {...props}
+                  key={`details-${state.selectedSiteId}`}
+                  asking={navigator.pending}
+                  onAsk={(topic) => {
+                    setChat("chat");
+                    void navigator.ask(topic);
+                  }}
+                  onStudyQuestion={studyQuestion ? () => setGuide("study") : undefined}
+                  onProposal={() => setFocus("tb-inbox")}
+                  onReplan={() => setChat("form")}
+                />
+                <ApprovalInboxTimeline {...props} />
+                <SkillImprovementPanel {...props} />
+                {chat && (
+                  <ScenarioChat
+                    {...props}
+                    key={`chat-${state.selectedSiteId}`}
+                    conversation={navigator}
+                    structured={chat === "form"}
+                    onClose={() => setChat(null)}
+                    onReview={() => {
+                      setChat(null);
+                      setEditing(true);
+                    }}
+                  />
+                )}
+              </>
             )}
-          </>
+          </div>
         )}
       </main>
-      <footer className="tb-wrap">
-        <ProviderModeBar {...props} />
-        <p>
-          For demonstration only. Messages, benefit checks and reservations are simulated. No bookings or
-          payments.
-        </p>
-      </footer>
     </div>
   );
 }

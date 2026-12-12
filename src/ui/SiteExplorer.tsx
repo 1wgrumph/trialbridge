@@ -250,18 +250,19 @@ export function SiteExplorer({
                       <Icon name="arrow" />
                     </button>
                   </h3>
+                  {site.title && <p className="tb-study-title">{site.title}</p>}
                   <small>
                     {site.nctId} · {site.phase || "Phase unknown"} ·{" "}
                     {site.contacts?.length ? "Site contact listed" : "Site contact unknown"}
                     {!site.coordinates && " · List only"}
                   </small>
-                  <div className="tb-inline tb-measures">
-                    <span>
-                      {site.distanceMiles == null ? "Distance unknown" : site.distanceMiles + " mi"}
-                    </span>
-                    <span>{duration(site.travelMinutes)} travel</span>
-                    <span>Estimated cost · {amount(travelBySite[site.id])}</span>
-                  </div>
+                  {(site.distanceMiles != null || site.travelMinutes != null || travelBySite[site.id]) && (
+                    <div className="tb-inline tb-measures">
+                      {site.distanceMiles != null && <span>{site.distanceMiles} mi</span>}
+                      {site.travelMinutes != null && <span>{duration(site.travelMinutes)} travel</span>}
+                      {travelBySite[site.id] && <span>Estimated cost · {amount(travelBySite[site.id])}</span>}
+                    </div>
+                  )}
                   <div className="tb-between">
                     <Citation
                       url={site.sourceUrl}

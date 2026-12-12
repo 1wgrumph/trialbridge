@@ -41,6 +41,10 @@ export interface SiteCandidate {
   localStatus: string | null;
   coordinates: { latitude: number; longitude: number } | null;
   title?: string;
+  briefSummary?: string;
+  interventions?: string[];
+  minimumAge?: string;
+  maximumAge?: string;
   phase?: string | null;
   overallStatus?: string;
   lastUpdated?: string | null;

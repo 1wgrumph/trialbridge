@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { money, readable } from "./common.tsx";
 import { Items } from "./SiteDetailTabs.tsx";
 import type { ActionProposal, TimelineEvent, TrialBridgeAppProps } from "./types.ts";
@@ -29,6 +29,45 @@ function nextStep(status: string) {
     default:
       return "Review the exact details and decide whether to simulate this request.";
   }
+}
+function DoctorCopy({ original }: { original: string }) {
+  const [text, setText] = useState(original);
+  const [message, setMessage] = useState("");
+  const field = useRef<HTMLTextAreaElement>(null);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      setMessage("Draft copied.");
+    } catch {
+      field.current?.focus();
+      field.current?.select();
+      setMessage("Use Copy on your device to copy the selected text.");
+    }
+  }
+  return (
+    <section className="tb-doctor-copy">
+      <h3>Email your doctor</h3>
+      <p>Only the original above goes through review. Changes here stay on this device.</p>
+      <label>
+        Editable copy
+        <textarea
+          ref={field}
+          rows={8}
+          value={text}
+          onChange={(event) => {
+            setText(event.target.value);
+            setMessage("");
+          }}
+        />
+      </label>
+      <div className="tb-inline">
+        <button type="button" onClick={copy} disabled={!text.trim()}>
+          Copy draft
+        </button>
+        <span role="status">{message}</span>
+      </div>
+    </section>
+  );
 }
 function Review({ proposal, actions, state }: TrialBridgeAppProps & { proposal: ActionProposal }) {
   const [now, setNow] = useState<number | null>(null);
@@ -89,6 +128,9 @@ function Review({ proposal, actions, state }: TrialBridgeAppProps & { proposal: 
       </div>
       <p>{proposal.reason ?? readable(proposal.kind) + " request"}</p>
       <div className="tb-payload">{proposal.payloadPreview}</div>
+      {proposal.kind === "oncologist" && canDecide && (
+        <DoctorCopy key={proposal.digest} original={proposal.payloadPreview} />
+      )}
       <dl className="tb-costs">
         <div>
           <dt>Details shared</dt>
@@ -222,10 +264,7 @@ export function ApprovalInboxTimeline(props: TrialBridgeAppProps) {
         <h2 tabIndex={-1} data-focus="tb-inbox">
           Approval inbox
         </h2>
-        <p>
-          Only the exact draft you approve goes to the simulator. Changes require a new decision. No messages,
-          bookings or charges leave this demo.
-        </p>
+        <p>Demo only. Nothing is sent or booked. If a draft changes, review it again.</p>
         {groups.map((label, index) => {
           const items = state.proposals.filter((item) => group(item) === index);
           return (

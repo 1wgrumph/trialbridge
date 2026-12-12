@@ -77,7 +77,7 @@ describe("controlled patient journey", () => {
     }
   });
 
-  it("shows unavailable providers only after the patient requests the relevant work", () => {
+  it("keeps provider diagnostics and retries out of patient views", () => {
     const state = createAustinDemoViewState();
     state.providerModes = {
       registry: "live",
@@ -90,15 +90,65 @@ describe("controlled patient journey", () => {
     state.profile.stage = "Stage III";
     const page = render(state);
     expect(page).toContain("Stage III");
-    expect(page).toContain("ClinicalTrials.gov · Live");
+    expect(page).toContain("TrialBridge home");
+    expect(page).not.toContain("Synthetic demo");
     expect(page).not.toContain("Unavailable");
     expect(page).not.toContain("Retry");
     state.selectedSiteId = state.sites[0].id;
-    expect(render(state)).toContain("Retry Tavily");
-    expect(render(state)).toContain("Retry Claude");
-    expect(render(state)).not.toContain("Retry Travel");
+    expect(render(state)).not.toContain("Provider modes");
+    expect(render(state)).not.toContain("Retry");
+    expect(render(state)).toContain("Demo only. Nothing is sent or booked.");
   });
 
+  it("shows study evidence and offers a separate copy of the doctor draft", () => {
+    const state = createAustinDemoViewState();
+    const site = state.sites[0];
+    state.selectedSiteId = site.id;
+    site.briefSummary = "The team compares two visit schedules.";
+    site.interventions = ["Sample intervention"];
+    site.minimumAge = "72 Months";
+    site.maximumAge = "65 Years";
+    state.findingsBySite[site.id] = [
+      {
+        criterionId: "question",
+        factRef: null,
+        state: "unknown",
+        explanation: "Scan date missing.",
+        question: "When was your scan?",
+        sourcePassage: "Recent scan required",
+        evidenceIds: ["record"],
+      },
+    ];
+    state.proposals = [
+      {
+        id: "request",
+        kind: "oncologist",
+        recipient: "My doctor",
+        disclosures: [],
+        status: "review",
+        mode: "simulated",
+        digest: "a".repeat(64),
+        expiry: "2099-01-01T00:00:00Z",
+        payloadPreview: "Can we discuss this study?",
+      },
+    ];
+    const page = render(state);
+    for (const item of [
+      "What this study is testing",
+      site.briefSummary,
+      site.interventions[0],
+      site.minimumAge,
+      site.maximumAge,
+      "Why it came up",
+      "When was your scan?",
+      "Email your doctor",
+      "Editable copy",
+      "Copy draft",
+    ])
+      expect(page).toContain(item);
+    expect(page.split(state.proposals[0].payloadPreview)).toHaveLength(3);
+    expect(page).not.toContain("mailto:");
+  });
   it("labels the local search using the active starting city", () => {
     const state = createAustinDemoViewState();
     const origin = originOptions.find((value) => value !== state.profile.origin);
@@ -181,6 +231,12 @@ describe("controlled patient journey", () => {
   it("keeps list-only sites, independent site status and partial counts", () => {
     const state = createAustinDemoViewState();
     state.sites[1].coordinates = null;
+    state.sites[1].title = "Sample trial of two care schedules";
+    state.sites[1].travelMinutes = null;
+    const list = render(state);
+    expect(list).toContain(state.sites[1].title);
+    expect(list).not.toContain("Unknown travel");
+    expect(list).not.toContain("Estimated cost · Unknown");
     state.sitesPartial = true;
     state.nextCursor = "next";
     state.selectedSiteId = state.sites[1].id;
@@ -247,7 +303,7 @@ describe("controlled patient journey", () => {
     state.studyCount = 0;
     state.providerModes.registry = "unavailable";
     const page = render(state);
-    expect(page).toContain("Retry ClinicalTrials.gov");
+    expect(page).toContain("Retry search");
     expect(page).not.toContain("Show map");
     expect(page).not.toContain("Hide map");
     expect(page).not.toContain(site.facility);

@@ -2,6 +2,7 @@
 
 import { useId, useState, type KeyboardEvent } from "react";
 import { NavigatorQuestions } from "./Navigator.tsx";
+import { StudyPurpose } from "./StudyPurpose.tsx";
 import { Icon } from "./Artwork.tsx";
 import { amount, Citation, duration, money, place, readable } from "./common.tsx";
 import type {
@@ -67,11 +68,7 @@ function Resources({ resources, site }: { resources?: SupportResource[]; site?: 
           <p>{item.claim}</p>
           <blockquote>{item.excerpt}</blockquote>
           <Items values={item.restrictions} />
-          <Citation
-            url={item.url}
-            label={["Tavily", readable(item.mode), item.transport?.toUpperCase()].filter(Boolean).join(" · ")}
-            at={item.retrievedAt}
-          />
+          <Citation url={item.url} label={"Source · " + readable(item.mode)} at={item.retrievedAt} />
         </article>
       ))}
     </>
@@ -102,9 +99,7 @@ function StayOptions({
       <div className="tb-columns">
         {stays.map((stay) => (
           <article className="tb-stay" key={stay.id}>
-            <span className="tb-tag">
-              {readable(stay.mode)} · {stay.transport?.toUpperCase() ?? "Tavily"}
-            </span>
+            <span className="tb-tag">{readable(stay.mode)}</span>
             <h3>{stay.title}</h3>
             <p>{stay.claim}</p>
             <dl className="tb-costs">
@@ -470,19 +465,30 @@ export function SiteDetailTabs({
       <div id={panelId} tabIndex={-1} role="tabpanel" aria-labelledby={panelId + "-" + tab}>
         {tab === 0 && (
           <>
+            <StudyPurpose site={site} state={state} />
+            <div className="tb-note tb-doctor">
+              <div>
+                <h3>Email your doctor</h3>
+                <p>Prepare a draft for your oncologist. You can edit and copy it in your inbox.</p>
+                <small>Demo only. Nothing is sent or booked.</small>
+              </div>
+              <button
+                type="button"
+                className="tb-primary"
+                disabled={state.busy || drafting}
+                onClick={() => draft("oncologist", site.id)}
+              >
+                {proposalLabels.oncologist}
+              </button>
+            </div>
             <div className="tb-grid">
               <div>
-                <h3>{site.title ?? "Study information"}</h3>
+                <h3>Study information</h3>
                 <p>
                   {site.phase || "Phase unknown"} · Study status {readable(site.overallStatus)}
                 </p>
                 <p>Site status · {readable(site.localStatus)}</p>
                 <p>Last updated · {site.lastUpdated ?? "Unknown"}</p>
-                <Citation
-                  url={site.sourceUrl}
-                  label={site.nctId + " · " + readable(site.mode ?? state.providerModes.registry)}
-                  at={site.retrievedAt}
-                />
               </div>
               <div>
                 <h3>Public contacts</h3>
@@ -558,12 +564,9 @@ export function SiteDetailTabs({
               Care Coordinator
             </div>
             <h3>Ask about this study</h3>
-            <p>
-              Prepare separate questions for the site and your doctor. Review the full text and disclosures
-              before deciding.
-            </p>
+            <p>Prepare questions for the site or your insurer. Review what each draft shares.</p>
             <div className="tb-inline">
-              {(["coordinator", "oncologist", "insurer"] as const).map((kind) => (
+              {(["coordinator", "insurer"] as const).map((kind) => (
                 <button
                   type="button"
                   className={kind === "coordinator" ? "tb-primary" : ""}
@@ -591,7 +594,7 @@ export function SiteDetailTabs({
             ) : (
               <p>Choose a stay with Travel Concierge or prepare a trip draft without lodging.</p>
             )}
-            <p>Simulation only. Nothing is reserved or charged.</p>
+            <p>Demo only. Nothing is sent or booked.</p>
             <div className="tb-inline">
               {tab !== 3 && (
                 <button

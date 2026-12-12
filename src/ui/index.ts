@@ -1,5 +1,5 @@
 "use client";
-export { Journey, TrialBridgeApp, ProviderModeBar } from "./Journey.tsx";
+export { Journey, TrialBridgeApp } from "./Journey.tsx";
 export { ProfileSetup } from "./ProfileSetup.tsx";
 export { SiteExplorer } from "./SiteExplorer.tsx";
 export type * from "./types.ts";
