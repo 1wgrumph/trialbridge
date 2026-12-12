@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { Icon } from "./Artwork.tsx";
+
 import { Citation, readable } from "./common.tsx";
 import type { NavigatorTopic, SiteCandidate, TrialBridgeAppProps, TrialBridgeViewState } from "./types.ts";
 
@@ -140,12 +140,6 @@ export function NavigatorQuestions({
 }) {
   return (
     <div className={inline ? "tb-suggestions tb-inline" : "tb-suggestions"}>
-      {inline && (
-        <strong className="tb-location">
-          <Icon name="chat" />
-          Ask TrialBridge
-        </strong>
-      )}
       {(Object.keys(questions) as NavigatorTopic[]).map((topic) => (
         <button type="button" key={topic} disabled={busy} onClick={() => onAsk(topic)}>
           {questions[topic]}
@@ -176,7 +170,9 @@ export function ConversationLog({ turns }: { turns: Turn[] }) {
               )}
             </>
           ) : (
-            <p role="status">Checking this site's information…</p>
+            <p className="tb-active" role="status">
+              Checking this site's information…
+            </p>
           )}
         </article>
       ))}

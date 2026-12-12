@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useState, useRef, useId } from "react";
 import { useNavigator } from "./Navigator.tsx";
 import { BridgeLandscape, Icon } from "./Artwork.tsx";
-import { money } from "./common.tsx";
+import { Composer } from "./Composer.tsx";
+import { StudyPurpose } from "./StudyPurpose.tsx";
 import { SiteDetailTabs } from "./SiteDetailTabs.tsx";
 import { ScenarioChat } from "./ScenarioChat.tsx";
 import { ApprovalInboxTimeline, SkillImprovementPanel } from "./Activity.tsx";
@@ -43,6 +44,14 @@ export function Journey(props: TrialBridgeAppProps) {
   const mainId = useId();
   const root = useRef<HTMLDivElement>(null);
   const [home, setHome] = useState(false);
+  const [tripMessage, setTripMessage] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  const checking = Boolean(state.busy && pendingId);
+  const selected = state.sites.find((item) => item.id === (checking ? pendingId : state.selectedSiteId));
+  useEffect(() => {
+    if (pendingId && !state.busy) setPendingId(null);
+  }, [state.busy, pendingId]);
   const [editing, setEditing] = useState(false);
   const [starter, setStarter] = useState<"guided" | "profile" | null>(null);
   const [memory, setMemory] = useState<JourneyMemory | null>(null);
@@ -70,18 +79,25 @@ export function Journey(props: TrialBridgeAppProps) {
   useEffect(() => {
     if (!focus || editing) return;
     const inbox = focus === "tb-inbox";
-    if (!inbox && focus !== state.selectedSiteId) return;
+    const results = focus === "tb-results";
+    if (!inbox && !results && focus !== selected?.id) return;
     const target = root.current?.querySelector<HTMLElement>(
-      inbox ? '[data-focus="tb-inbox"]' : '[data-focus="tb-selected"]',
+      inbox
+        ? '[data-focus="tb-inbox"]'
+        : results
+          ? '[data-focus="tb-results"]'
+          : '[data-focus="tb-navigator"]',
     );
     if (target) {
       target.focus({ preventScroll: true });
       target.scrollIntoView({ block: "start" });
       setFocus(null);
     }
-  }, [focus, editing, state.selectedSiteId]);
+  }, [focus, editing, selected?.id]);
   const resetViews = useCallback(() => {
     setHome(false);
+    setTripMessage("");
+    setPendingId(null);
     setStarter(null);
     setGuide(null);
     setPause(null);
@@ -98,17 +114,24 @@ export function Journey(props: TrialBridgeAppProps) {
   }, [caseId, resetViews]);
   async function startCustom(input: CustomProfileInput) {
     if (!actions.onOpenCustomProfile) return;
-    setGuide(starter === "guided" ? "guided" : null);
     setEditing(starter === "profile");
-    await actions.onOpenCustomProfile(input);
+    setSearching(true);
+    try {
+      await actions.onOpenCustomProfile(input);
+    } finally {
+      setSearching(false);
+    }
   }
   async function openExample() {
     resetViews();
+    setSearching(true);
     try {
       await actions.onOpenAustinExample();
     } catch {
       resetViews();
       setError(true);
+    } finally {
+      setSearching(false);
     }
   }
   return (
@@ -177,12 +200,15 @@ export function Journey(props: TrialBridgeAppProps) {
                   <Icon name="reset" />
                   <span>Reset demo</span>
                 </button>
-                {!editing && !guide && (
+                {!editing && !guide && state.selectedSiteId && !checking && (
                   <button
                     type="button"
                     aria-label="Ask TrialBridge"
                     className="tb-primary tb-ask"
-                    onClick={() => setChat("chat")}
+                    onClick={() => {
+                      setTripMessage("");
+                      setChat("chat");
+                    }}
                   >
                     <Icon name="chat" />
                     <span>Ask TrialBridge</span>
@@ -193,7 +219,7 @@ export function Journey(props: TrialBridgeAppProps) {
           </div>
         </div>
       </header>
-      <main id={mainId} className="tb-wrap" aria-busy={state.busy}>
+      <main id={mainId} className="tb-wrap">
         {!home && (state.error || error) && (
           <p className="tb-note" role="alert">
             {state.error ?? "We couldn't open the example. Please try again."}
@@ -283,42 +309,57 @@ export function Journey(props: TrialBridgeAppProps) {
               <ProfileSetup {...props} onClose={() => setEditing(false)} />
             ) : (
               <>
-                <div className="tb-intro">
-                  {resume && pause && (
-                    <button type="button" className="tb-resume" onClick={() => setGuide(pause.mode)}>
-                      Continue my journey <Icon name="arrow" />
-                    </button>
-                  )}
-                  <div className="tb-eyebrow">
-                    <Icon name="pin" />
-                    {profile.origin} · Starting point
-                  </div>
-                  <h1>Explore trial sites</h1>
-                  <p>
-                    {profile.condition} · {profile.stage || "Stage unknown"} · Age {profile.ageYears} ·{" "}
-                    {profile.preferences.budgetPerTripCents
-                      ? `${money(profile.preferences.budgetPerTripCents)} per trip`
-                      : "Trip budget not set"}
-                  </p>
-                </div>
-                {!state.selectedSiteId && state.sites.length > 0 && (
-                  <p className="tb-location tb-prompt">
-                    <Icon name="chat" />
-                    Select a site to ask TrialBridge about the study, your next steps or travel help.
-                  </p>
-                )}
-                <SiteExplorer {...props} onInspect={setFocus} />
-                <SiteDetailTabs
-                  {...props}
-                  key={`details-${state.selectedSiteId}`}
-                  asking={navigator.pending}
-                  onAsk={(topic) => {
+                <Composer
+                  state={state}
+                  site={selected}
+                  conversation={navigator}
+                  checking={checking}
+                  discovering={Boolean(state.busy && (searching || state.activityStage === "discovering"))}
+                  resume={Boolean(resume)}
+                  onGuide={
+                    resume && pause
+                      ? () => setGuide(pause.mode)
+                      : initialQuestion
+                        ? () => setGuide("guided")
+                        : undefined
+                  }
+                  onTrip={(message) => {
+                    setTripMessage(message);
                     setChat("chat");
-                    void navigator.ask(topic);
                   }}
-                  onStudyQuestion={studyQuestion ? () => setGuide("study") : undefined}
-                  onProposal={() => setFocus("tb-inbox")}
-                  onReplan={() => setChat("form")}
+                  onResults={() => setFocus("tb-results")}
+                />
+                {checking && selected ? (
+                  <section className="tb-card tb-detail" aria-label="Selected site">
+                    <h2>{selected.facility}</h2>
+                    <StudyPurpose site={selected} state={state} />
+                  </section>
+                ) : (
+                  <SiteDetailTabs
+                    {...props}
+                    key={`details-${state.selectedSiteId}`}
+                    onStudyQuestion={studyQuestion ? () => setGuide("study") : undefined}
+                    onProposal={() => setFocus("tb-inbox")}
+                    onReplan={() => {
+                      setTripMessage("");
+                      setChat("form");
+                    }}
+                  />
+                )}
+                <h2 tabIndex={-1} data-focus="tb-results">
+                  Explore trial sites
+                </h2>
+                <SiteExplorer
+                  state={state}
+                  actions={{
+                    ...actions,
+                    onSelectSite(id) {
+                      if (state.busy) return;
+                      setPendingId(id);
+                      actions.onSelectSite(id);
+                    },
+                  }}
+                  onInspect={setFocus}
                 />
                 <ApprovalInboxTimeline {...props} />
                 <SkillImprovementPanel {...props} />
@@ -326,6 +367,7 @@ export function Journey(props: TrialBridgeAppProps) {
                   <ScenarioChat
                     {...props}
                     key={`chat-${state.selectedSiteId}`}
+                    initialMessage={tripMessage}
                     conversation={navigator}
                     structured={chat === "form"}
                     onClose={() => setChat(null)}

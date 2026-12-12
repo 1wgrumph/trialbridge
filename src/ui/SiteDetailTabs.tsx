@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState, type KeyboardEvent } from "react";
-import { NavigatorQuestions } from "./Navigator.tsx";
+
 import { StudyPurpose } from "./StudyPurpose.tsx";
 import { Icon } from "./Artwork.tsx";
 import { amount, Citation, duration, money, place, readable } from "./common.tsx";
@@ -9,7 +9,6 @@ import type {
   BenefitSummary,
   ClinicalFinding,
   ProposalKind,
-  NavigatorTopic,
   SiteCandidate,
   SupportResource,
   TravelQuote,
@@ -351,11 +350,7 @@ export function SiteDetailTabs({
   onProposal,
   onReplan,
   onStudyQuestion,
-  onAsk,
-  asking,
 }: TrialBridgeAppProps & {
-  onAsk?(topic: NavigatorTopic): void;
-  asking?: boolean;
   onProposal?(): void;
   onReplan?(): void;
   onStudyQuestion?(): void;
@@ -444,7 +439,7 @@ export function SiteDetailTabs({
       <h2 data-focus="tb-selected" tabIndex={-1}>
         {site.facility}
       </h2>
-      {onAsk && <NavigatorQuestions inline onAsk={onAsk} busy={state.busy || asking} />}
+
       <div role="tablist" aria-label="Site details" className="tb-tabs">
         {tabs.map((name, index) => (
           <button

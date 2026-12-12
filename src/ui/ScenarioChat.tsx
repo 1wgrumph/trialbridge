@@ -19,10 +19,12 @@ export function ScenarioChat({
   onReview,
   structured = false,
   conversation,
+  initialMessage = "",
 }: TrialBridgeAppProps & {
   onClose?(): void;
   onReview?(): void;
   structured?: boolean;
+  initialMessage?: string;
   conversation?: NavigatorConversation;
 }) {
   const titleId = useId();
@@ -31,7 +33,7 @@ export function ScenarioChat({
   const visits = quote?.visits ?? [];
   const prefs = state.profile.preferences;
   const [form, setForm] = useState(structured);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(initialMessage);
   const [submitted, setSubmitted] = useState("");
   const [budget, setBudget] = useState("");
   const [caregiver, setCaregiver] = useState("");

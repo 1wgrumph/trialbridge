@@ -225,6 +225,7 @@ export interface TrialBridgeViewState {
   timeline: TimelineEvent[];
   providerModes: Record<ProviderKey, ProviderMode>;
   skillReplay: SkillReplayComparison | null;
+  activityStage?: "support" | "assessment" | "idle" | "discovering";
   busy?: boolean;
   error?: string | null;
   canUndo?: boolean;
