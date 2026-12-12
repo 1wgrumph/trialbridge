@@ -77,6 +77,28 @@ describe("controlled patient journey", () => {
     }
   });
 
+  it("shows unavailable providers only after the patient requests the relevant work", () => {
+    const state = createAustinDemoViewState();
+    state.providerModes = {
+      registry: "live",
+      tavily: "unavailable",
+      claude: "unavailable",
+      travel: "unavailable",
+      benefits: "unavailable",
+      outreach: "unavailable",
+    };
+    state.profile.stage = "Stage III";
+    const page = render(state);
+    expect(page).toContain("Stage III");
+    expect(page).toContain("ClinicalTrials.gov · Live");
+    expect(page).not.toContain("Unavailable");
+    expect(page).not.toContain("Retry");
+    state.selectedSiteId = state.sites[0].id;
+    expect(render(state)).toContain("Retry Tavily");
+    expect(render(state)).toContain("Retry Claude");
+    expect(render(state)).not.toContain("Retry Travel");
+  });
+
   it("labels the local search using the active starting city", () => {
     const state = createAustinDemoViewState();
     const origin = originOptions.find((value) => value !== state.profile.origin);
@@ -86,6 +108,8 @@ describe("controlled patient journey", () => {
     const page = render(state);
     expect(page).toContain(origin.split(",")[0] + " area");
     expect(page).not.toContain("Austin area");
+    expect(page).not.toContain(">Texas<");
+    expect(page).not.toContain(">Regional<");
     expect(page).toContain("Trip budget not set");
   });
 
@@ -176,6 +200,8 @@ describe("controlled patient journey", () => {
       expect(page).toContain(text);
     }
     expect(page).not.toContain("Select Sample Research Center");
+    for (const choice of ["Why this trial?", "What should I ask the coordinator?", "Can I get travel help?"])
+      expect(page).toContain(choice);
   });
 
   it("keeps over-budget sites and partial estimates discoverable when sorted", () => {

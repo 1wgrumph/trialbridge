@@ -230,7 +230,9 @@ type Operation = void | Promise<void>;
 export type CustomProfileInput = Pick<PatientProfile, "condition" | "ageYears" | "origin"> & {
   stage?: string;
 };
+export type NavigatorTopic = "trial" | "care" | "travel";
 export interface TrialBridgeActions {
+  onAskNavigator?(topic: NavigatorTopic): Promise<{ answer: string; sourceUrl?: string }>;
   onOpenCustomProfile?(input: CustomProfileInput): Operation;
   onOpenAustinExample(): Operation;
   onResetDemo(): Operation;

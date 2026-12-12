@@ -732,7 +732,7 @@ export function GuidedProfile({ state, actions, question, evidence, onStep, onPa
         )}
       </div>
       <p>
-        {state.profile.condition} · {state.profile.origin}
+        {state.profile.condition} · {state.profile.stage || "Stage unknown"} · {state.profile.origin}
       </p>
       <h1 tabIndex={-1} ref={heading}>
         {question?.prompt ?? "You can explore sites now."}
@@ -818,13 +818,19 @@ export function GuidedProfile({ state, actions, question, evidence, onStep, onPa
       )}
       <div className="tb-fine tb-inline" role="status">
         <Icon name="map" />
-        {pending
-          ? "Saving your answer…"
-          : state.busy
-            ? "Checking for trial sites…"
-            : state.providerModes.registry === "unavailable"
-              ? "Registry unavailable. You can retry from the site list."
-              : state.sites.length + " sites shown · " + state.studyCount + " studies"}
+        {pending ? (
+          "Saving your answer…"
+        ) : state.busy ? (
+          "Checking for trial sites…"
+        ) : state.providerModes.registry === "unavailable" ? (
+          "Registry unavailable. You can retry from the site list."
+        ) : question ? (
+          <button type="button" className="tb-primary" onClick={onPause}>
+            View results · {state.sites.length} sites shown <Icon name="arrow" />
+          </button>
+        ) : (
+          state.sites.length + " sites shown · " + state.studyCount + " studies"
+        )}
       </div>
     </section>
   );

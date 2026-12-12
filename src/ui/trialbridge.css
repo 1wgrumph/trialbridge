@@ -918,3 +918,54 @@ body:has(.tb-chat[open]) {
   display: block;
   margin-top: 5px;
 }
+.tb .tb-suggestions {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 14px 0 24px;
+}
+.tb .tb-suggestions.tb-inline {
+  flex-direction: row;
+  gap: 10px;
+  padding: 14px;
+  background: var(--mint);
+  border-radius: 14px;
+}
+.tb .tb-suggestions.tb-inline strong {
+  margin-right: 6px;
+}
+.tb .tb-suggestions button {
+  font-size: 0.9rem;
+  padding: 9px 12px;
+}
+.tb .tb-turns {
+  max-height: 36svh;
+  overflow: auto;
+}
+.tb .tb-turns article {
+  border-left: 3px solid var(--teal);
+  padding: 14px;
+  background: var(--mint);
+  margin: 0 0 12px;
+}
+.tb .tb-turns h3 {
+  font:
+    600 1rem / 1.45 system-ui,
+    sans-serif;
+  margin: 0 0 8px;
+}
+.tb p.tb-prompt {
+  margin: 0 0 18px;
+  flex-wrap: nowrap;
+  font-size: 0.92rem;
+}
+@media (max-width: 720px) {
+  .tb .tb-suggestions.tb-inline {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .tb .tb-suggestions.tb-inline button {
+    text-align: left;
+    justify-content: flex-start;
+  }
+}

@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState, useRef, useId } from "react";
+import { useNavigator } from "./Navigator.tsx";
 import { BridgeLandscape, Icon } from "./Artwork.tsx";
 import { money, readable } from "./common.tsx";
 import { SiteDetailTabs } from "./SiteDetailTabs.tsx";
@@ -19,21 +20,34 @@ const providers: Record<ProviderKey, string> = {
   travel: "Travel",
 };
 export function ProviderModeBar({ state, actions }: TrialBridgeAppProps) {
+  if (!state.caseId) return null;
+  const site = state.selectedSiteId;
+  const requested: ProviderKey[] = ["registry"];
+  if (site) {
+    requested.push("tavily", "claude");
+    if (state.benefitsBySite[site]) requested.push("benefits");
+    if (state.travelBySite[site]) requested.push("travel");
+  }
+  if (state.proposals.length) requested.push("outreach");
   return (
     <section aria-label="Provider modes" className="tb-providers">
-      {(Object.keys(providers) as ProviderKey[]).map((key) => (
-        <div key={key} data-mode={state.providerModes[key]}>
-          <span>
-            {providers[key]} · {readable(state.providerModes[key])}
-          </span>
-          {state.caseId &&
-            (state.providerModes[key] === "unavailable" || state.providerModes[key] === "snapshot") && (
+      {requested.map((key) => {
+        const mode = state.providerModes[key];
+        if (state.busy && mode === "unavailable") return null;
+        const retryable = key === "registry" || key === "tavily" || key === "claude";
+        return (
+          <div key={key} data-mode={mode}>
+            <span>
+              {providers[key]} · {readable(mode)}
+            </span>
+            {retryable && mode === "unavailable" && (
               <button type="button" className="tb-link" onClick={() => actions.onRetryProvider(key)}>
                 Retry {providers[key]}
               </button>
             )}
-        </div>
-      ))}
+          </div>
+        );
+      })}
     </section>
   );
 }
@@ -66,6 +80,7 @@ type GuideMode = "guided" | "study";
 export function Journey(props: TrialBridgeAppProps) {
   const { state, actions } = props;
   const { profile, caseId } = state;
+  const navigator = useNavigator(props);
   const mainId = useId();
   const root = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState(false);
@@ -286,16 +301,27 @@ export function Journey(props: TrialBridgeAppProps) {
               </div>
               <h1>Explore trial sites</h1>
               <p>
-                {profile.condition} · Age {profile.ageYears} ·{" "}
+                {profile.condition} · {profile.stage || "Stage unknown"} · Age {profile.ageYears} ·{" "}
                 {profile.preferences.budgetPerTripCents
                   ? `${money(profile.preferences.budgetPerTripCents)} per trip`
                   : "Trip budget not set"}
               </p>
             </div>
+            {!state.selectedSiteId && state.sites.length > 0 && (
+              <p className="tb-location tb-prompt">
+                <Icon name="chat" />
+                Select a site to ask TrialBridge about the study, your next steps or travel help.
+              </p>
+            )}
             <SiteExplorer {...props} onInspect={setFocus} />
             <SiteDetailTabs
               {...props}
-              key={state.selectedSiteId}
+              key={`details-${state.selectedSiteId}`}
+              asking={navigator.pending}
+              onAsk={(topic) => {
+                setChat("chat");
+                void navigator.ask(topic);
+              }}
               onStudyQuestion={studyQuestion ? () => setGuide("study") : undefined}
               onProposal={() => setFocus("tb-inbox")}
               onReplan={() => setChat("form")}
@@ -305,7 +331,8 @@ export function Journey(props: TrialBridgeAppProps) {
             {chat && (
               <ScenarioChat
                 {...props}
-                key={state.selectedSiteId}
+                key={`chat-${state.selectedSiteId}`}
+                conversation={navigator}
                 structured={chat === "form"}
                 onClose={() => setChat(null)}
                 onReview={() => {

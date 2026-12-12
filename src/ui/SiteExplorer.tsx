@@ -1,5 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
+import { publicOrigin } from "../navigator/skills/patient-onboarding/conditions.ts";
 import { Icon } from "./Artwork.tsx";
 import { amount, Citation, duration, place, readable } from "./common.tsx";
 import type { GeographyScope, SiteCandidate, SiteSortKey, TrialBridgeAppProps } from "./types.ts";
@@ -110,6 +111,9 @@ export function SiteExplorer({
   const [showMap, setMap] = useState<boolean | null>(null);
   const refs = useRef(new Map<string, HTMLButtonElement>());
   const { sites, comparedSiteIds, sortBy, travelBySite } = state;
+  const origin = publicOrigin(state.profile.origin);
+  const availableScopes =
+    origin?.state === "TX" ? scopes : scopes.filter(([scope]) => scope === "US" || scope === "AUSTIN_RADIUS");
   function value(site: SiteCandidate) {
     const quote = travelBySite[site.id];
     if (sortBy === "distance") return site.distanceMiles;
@@ -128,16 +132,14 @@ export function SiteExplorer({
     <section aria-label="Site results">
       <div className="tb-between tb-toolbar">
         <div className="tb-segment">
-          {scopes.map(([scope, label]) => (
+          {availableScopes.map(([scope, label]) => (
             <button
               type="button"
               key={scope}
               aria-pressed={scope === state.geographyScope}
               onClick={() => actions.onChangeScope(scope, state.radiusMiles)}
             >
-              {scope === "AUSTIN_RADIUS" && state.profile.origin
-                ? `${state.profile.origin.split(",")[0]} area`
-                : label}
+              {scope === "AUSTIN_RADIUS" && origin ? `${origin.city} area` : label}
             </button>
           ))}
         </div>

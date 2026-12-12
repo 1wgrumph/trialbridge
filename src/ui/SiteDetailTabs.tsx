@@ -1,12 +1,14 @@
 "use client";
 
 import { useId, useState, type KeyboardEvent } from "react";
+import { NavigatorQuestions } from "./Navigator.tsx";
 import { Icon } from "./Artwork.tsx";
 import { amount, Citation, duration, money, place, readable } from "./common.tsx";
 import type {
   BenefitSummary,
   ClinicalFinding,
   ProposalKind,
+  NavigatorTopic,
   SiteCandidate,
   SupportResource,
   TravelQuote,
@@ -354,7 +356,15 @@ export function SiteDetailTabs({
   onProposal,
   onReplan,
   onStudyQuestion,
-}: TrialBridgeAppProps & { onProposal?(): void; onReplan?(): void; onStudyQuestion?(): void }) {
+  onAsk,
+  asking,
+}: TrialBridgeAppProps & {
+  onAsk?(topic: NavigatorTopic): void;
+  asking?: boolean;
+  onProposal?(): void;
+  onReplan?(): void;
+  onStudyQuestion?(): void;
+}) {
   const site = state.sites.find((item) => item.id === state.selectedSiteId);
   const panelId = useId();
   const [tab, setTab] = useState(0);
@@ -439,6 +449,7 @@ export function SiteDetailTabs({
       <h2 data-focus="tb-selected" tabIndex={-1}>
         {site.facility}
       </h2>
+      {onAsk && <NavigatorQuestions inline onAsk={onAsk} busy={state.busy || asking} />}
       <div role="tablist" aria-label="Site details" className="tb-tabs">
         {tabs.map((name, index) => (
           <button

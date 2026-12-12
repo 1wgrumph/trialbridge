@@ -1,6 +1,12 @@
 "use client";
 
 import { useId, useEffect, useRef, useState } from "react";
+import {
+  questionIntent,
+  NavigatorQuestions,
+  ConversationLog,
+  type NavigatorConversation,
+} from "./Navigator.tsx";
 import { Icon } from "./Artwork.tsx";
 import { Items, Schedule } from "./SiteDetailTabs.tsx";
 import { money, place } from "./common.tsx";
@@ -12,10 +18,12 @@ export function ScenarioChat({
   onClose,
   onReview,
   structured = false,
+  conversation,
 }: TrialBridgeAppProps & {
   onClose?(): void;
   onReview?(): void;
   structured?: boolean;
+  conversation?: NavigatorConversation;
 }) {
   const titleId = useId();
   const site = state.sites.find((item) => item.id === state.selectedSiteId);
@@ -49,7 +57,19 @@ export function ScenarioChat({
       setWorking(false);
     }
   }
+  const intent = form || !message.trim() ? "preview" : questionIntent(message);
+  const [chooseTopic, setChooseTopic] = useState(false);
   function propose() {
+    if (intent === "choose") {
+      setChooseTopic(true);
+      return;
+    }
+    if (intent !== "preview") {
+      setMessage("");
+      setChooseTopic(false);
+      void conversation?.ask(intent);
+      return;
+    }
     const patch: ScenarioPatchInput = {};
     if (budget) patch.budgetCents = Math.round(Number(budget) * 100);
     if (caregiver) patch.caregiver = caregiver === "yes";
@@ -61,27 +81,47 @@ export function ScenarioChat({
     setSubmitted(form ? "Trip details" : message.trim());
     void run(() => actions.onPreviewScenario(form ? patch : message.trim()));
   }
-  const busy = working || state.busy;
+  const busy = working || state.busy || conversation?.pending;
   return (
     <dialog className="tb-chat" aria-labelledby={titleId} ref={dialog} onCancel={onClose}>
       <div className="tb-between">
         <span className="tb-eyebrow">
           <Icon name="chat" />
-          Scenario preview
+          Your trial navigator
         </span>
         <button type="button" className="tb-link" aria-label="Close chat" onClick={onClose}>
           <Icon name="close" />
         </button>
       </div>
       <h2 id={titleId}>Ask TrialBridge</h2>
-      <p>{site ? site.facility + " · " + place(site) : "Select a site to preview its trip."}</p>
+      <p>
+        {site
+          ? site.facility + " · " + place(site)
+          : "Select a site to ask about that trial or preview a trip."}
+      </p>
+      {site && conversation && (
+        <>
+          <ConversationLog turns={conversation.turns} />
+          <NavigatorQuestions
+            onAsk={(topic) => {
+              setChooseTopic(false);
+              setMessage("");
+              void conversation.ask(topic);
+            }}
+            busy={busy}
+          />
+        </>
+      )}
+      {site && (
+        <h3>{form || preview ? "Preview a trip change" : "Ask about this site or change your trip"}</h3>
+      )}
       <small>
         {prefs.budgetPerTripCents
           ? `Saved budget · ${money(prefs.budgetPerTripCents)} per trip`
           : "Trip budget not set"}{" "}
         · {prefs.caregiver ? "With a caregiver" : "Without a caregiver"}
       </small>
-      {!preview && (
+      {!preview && site && (
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -90,7 +130,7 @@ export function ScenarioChat({
         >
           <div className="tb-segment">
             <button type="button" aria-pressed={!form} onClick={() => setForm(false)}>
-              Ask a question
+              Ask or replan
             </button>
             <button type="button" aria-pressed={form} onClick={() => setForm(true)}>
               Edit trip details
@@ -145,19 +185,36 @@ export function ScenarioChat({
             </>
           ) : (
             <label>
-              What would you like to change?
+              What would you like to know or change?
               <textarea
                 maxLength={400}
-                rows={5}
+                rows={3}
                 value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                placeholder="What if I move my first visit three days later and travel without a caregiver?"
+                onChange={(e) => {
+                  setMessage(e.target.value);
+                  setChooseTopic(false);
+                }}
+                placeholder="Why was this study picked? Can I move my visit three days later?"
               />
             </label>
           )}
-          <p>Use fictional details only. A preview leaves your saved preferences unchanged.</p>
+          {chooseTopic && !form && (
+            <p role="status" className="tb-note">
+              Choose a topic above. TrialBridge can explain the listing, prepare questions for the coordinator
+              or look for travel help.
+            </p>
+          )}
+          <p>Use fictional details only. Trip changes stay in preview until you save.</p>
           <button type="submit" className="tb-primary" disabled={busy || !site || (!form && !message.trim())}>
-            Preview scenario
+            {intent === "preview"
+              ? "Preview scenario"
+              : intent === "choose"
+                ? "Choose a topic"
+                : intent === "trial"
+                  ? "Ask about the study"
+                  : intent === "care"
+                    ? "Ask about coordination"
+                    : "Ask about travel"}
           </button>
         </form>
       )}
