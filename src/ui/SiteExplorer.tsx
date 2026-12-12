@@ -172,23 +172,25 @@ export function SiteExplorer({
           <b>{sites.length} sites shown</b> · {state.studyCount}{" "}
           {state.studyCount === 1 ? "study" : "studies"} {state.sitesPartial && " · Partial results"}
         </div>
-        <button
-          type="button"
-          className={"tb-link " + (showMap === null ? "tb-default-map" : "")}
-          onClick={() => setMap(!(showMap ?? window.matchMedia("(min-width: 840px)").matches))}
-        >
-          <Icon name="map" />
-          {showMap === null ? (
-            <>
-              <span className="tb-show">Show map</span>
-              <span className="tb-hide">Hide map</span>
-            </>
-          ) : showMap ? (
-            "Hide map"
-          ) : (
-            "Show map"
-          )}
-        </button>
+        {sites.length > 0 && (
+          <button
+            type="button"
+            className={"tb-link " + (showMap === null ? "tb-default-map" : "")}
+            onClick={() => setMap(!(showMap ?? window.matchMedia("(min-width: 840px)").matches))}
+          >
+            <Icon name="map" />
+            {showMap === null ? (
+              <>
+                <span className="tb-show">Show map</span>
+                <span className="tb-hide">Hide map</span>
+              </>
+            ) : showMap ? (
+              "Hide map"
+            ) : (
+              "Show map"
+            )}
+          </button>
+        )}
       </div>
       {!sites.length && (
         <div className="tb-card">

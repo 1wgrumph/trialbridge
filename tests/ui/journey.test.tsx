@@ -114,6 +114,8 @@ describe("controlled patient journey", () => {
     state.providerModes.registry = "unavailable";
     const page = render(state);
     expect(page).toContain("Retry ClinicalTrials.gov");
+    expect(page).not.toContain("Show map");
+    expect(page).not.toContain("Hide map");
     expect(page).not.toContain(site.facility);
     expect(page).not.toContain(source.excerpt);
   });
