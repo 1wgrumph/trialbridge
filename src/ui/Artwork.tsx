@@ -91,9 +91,11 @@ export function BridgeLandscape() {
           d="M0 263H570V332H490Q437 247 391 331H373Q283 206 193 331H175Q129 249 76 331H0Z"
         />
         <path d="M0 260H570M0 245H570" stroke="#184949" strokeWidth="4" />
-        {Array.from({ length: 31 }, (_, i) => (
-          <path key={i} d={`M${i * 19} 245v15`} stroke="#184949" strokeWidth="2" />
-        ))}
+        <path
+          d={Array.from({ length: 31 }, (_, post) => `M${post * 19} 245v15`).join(" ")}
+          stroke="#184949"
+          strokeWidth="2"
+        />
         <path d="M0 264H570" stroke="#f6bf83" strokeWidth="6" />
         <path fill="#347869" d="M0 308q192 10 211 59L0 413ZM570 303q-196 42-204 89l204 33Z" />
         <path d="M0 360q73-18 197 61 77 45 189-9 71-40 184-43v152H0Z" fill="#194f4c" />

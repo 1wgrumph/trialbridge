@@ -25,8 +25,8 @@ const proposalLabels: Record<ProposalKind, string> = {
 export function Items({ values, fallback }: { values?: string[]; fallback?: string }) {
   return values?.length ? (
     <ul>
-      {values.map((item, index) => (
-        <li key={index}>{item}</li>
+      {Array.from(new Set(values), (item) => (
+        <li key={item}>{item}</li>
       ))}
     </ul>
   ) : fallback ? (
@@ -34,18 +34,15 @@ export function Items({ values, fallback }: { values?: string[]; fallback?: stri
   ) : null;
 }
 function Contacts({ name, contacts }: { name: string; contacts: SiteCandidate["contacts"] }) {
+  const entries = new Set(
+    contacts?.map(
+      (contact) => [contact.name, contact.email, contact.phone].filter(Boolean).join(" · ") || "Unknown",
+    ),
+  );
   return (
     <div>
       <strong>{name}</strong>
-      {contacts?.length ? (
-        contacts.map((contact, index) => (
-          <p key={index}>
-            {[contact.name, contact.email, contact.phone].filter(Boolean).join(" · ") || "Unknown"}
-          </p>
-        ))
-      ) : (
-        <p>Unknown</p>
-      )}
+      {entries.size ? Array.from(entries, (text) => <p key={text}>{text}</p>) : <p>Unknown</p>}
     </div>
   );
 }
@@ -163,10 +160,13 @@ function Criteria({ findings }: { findings?: ClinicalFinding[] }) {
       <h2>What the study asks for</h2>
       <p>The trial team decides who can join. Take these questions to your care team.</p>
       {findings?.length ? (
-        findings.map((finding, index) => {
+        findings.map((finding) => {
           const cited = finding.evidenceIds.length > 0 && Boolean(finding.sourcePassage.trim());
           return (
-            <article key={finding.criterionId + index} className="tb-entry">
+            <article
+              key={JSON.stringify([finding.criterionId, finding.factRef, finding.evidenceIds])}
+              className="tb-entry"
+            >
               <span className="tb-tag">{readable(cited ? finding.state : "needs_review")}</span>
               <h3>{cited ? finding.explanation : "A source is needed for this comparison."}</h3>
               <small>
@@ -402,6 +402,14 @@ export function SiteDetailTabs({
     }
   }
   function move(event: KeyboardEvent<HTMLButtonElement>) {
+    if (event.key === "Tab" && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      const panel = document.getElementById(panelId);
+      if (panel) {
+        event.preventDefault();
+        panel.focus();
+      }
+      return;
+    }
     const next: Record<string, number> = {
       ArrowRight: (tab + 1) % tabs.length,
       ArrowLeft: (tab + tabs.length - 1) % tabs.length,
@@ -453,7 +461,7 @@ export function SiteDetailTabs({
           </button>
         ))}
       </div>
-      <div id={panelId} tabIndex={0} role="tabpanel" aria-labelledby={panelId + "-" + tab}>
+      <div id={panelId} tabIndex={-1} role="tabpanel" aria-labelledby={panelId + "-" + tab}>
         {tab === 0 && (
           <>
             <div className="tb-grid">

@@ -510,7 +510,7 @@ body:has(.tb) {
   .tb .tb-show {
     display: inline;
   }
-  .tb .tb-map-column {
+  .tb .tb-explorer[data-map="true"] .tb-map-column {
     order: -1;
   }
   .tb .tb-sites {

@@ -1,23 +1,21 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { answerPatch, nextQuestion } from "../navigator/skills/index.ts";
+import { answerPatch, type nextQuestion } from "../navigator/skills/index.ts";
 import { Icon } from "./Artwork.tsx";
 import { Citation } from "./common.tsx";
-import type { ClinicalFinding, PatientProfile, TrialBridgeAppProps } from "./types.ts";
+import type { ClinicalFinding, TrialBridgeAppProps } from "./types.ts";
 
 const steps = ["About this sample", "Tests and results", "Treatment history", "Travel and meals"];
 
 function Optional({
   label,
   value,
-  options,
   onChange,
   type = "text",
 }: {
   label: string;
   value: string | null;
-  options?: string[];
   onChange(value: string | null): void;
   type?: string;
 }) {
@@ -26,25 +24,16 @@ function Optional({
     <div className="tb-field">
       <label>
         {label}
-        {options ? (
-          <select value={value ?? ""} onChange={(event) => onChange(event.target.value || null)}>
-            <option value="">Unknown</option>
-            {options.map((option) => (
-              <option key={option}>{option}</option>
-            ))}
-          </select>
-        ) : (
-          <input
-            maxLength={80}
-            type={type}
-            value={value ?? ""}
-            placeholder="Unknown"
-            onChange={(event) => {
-              setSkip(false);
-              onChange(event.target.value || null);
-            }}
-          />
-        )}
+        <input
+          maxLength={80}
+          type={type}
+          value={value ?? ""}
+          placeholder="Unknown"
+          onChange={(event) => {
+            setSkip(false);
+            onChange(event.target.value || null);
+          }}
+        />
       </label>
       <div className="tb-inline">
         <button
@@ -76,8 +65,17 @@ function Optional({
 export function ProfileSetup({ state, actions, onClose }: TrialBridgeAppProps & { onClose(): void }) {
   const heading = useId();
   const [step, setStep] = useState(0);
-  const [draft, setDraft] = useState(state.profile);
-  function patch(data: Partial<PatientProfile>) {
+  // Stable local keys follow each editable row and never enter the saved profile.
+  const nextRow = useRef(0);
+  const [draft, setDraft] = useState(() => ({
+    ...state.profile,
+    priorTreatment: state.profile.priorTreatment.map((row, index) => ({
+      ...row,
+      rowKey: `treatment-${index}`,
+    })),
+    medications: state.profile.medications.map((row, index) => ({ ...row, rowKey: `medicine-${index}` })),
+  }));
+  function patch(data: Partial<typeof draft>) {
     setDraft((previous) => ({ ...previous, ...data }));
   }
   const prefs = draft.preferences;
@@ -99,6 +97,17 @@ export function ProfileSetup({ state, actions, onClose }: TrialBridgeAppProps & 
     try {
       await actions.onUpdateProfile({
         ...draft,
+        priorTreatment: draft.priorTreatment.map(({ agent, lastDose, line, reasonStopped }) => ({
+          agent,
+          lastDose,
+          line,
+          reasonStopped,
+        })),
+        medications: draft.medications.map(({ name, frequency, lastDose }) => ({
+          name,
+          frequency,
+          lastDose,
+        })),
         ageYears: Number(age),
         preferences: { ...prefs, budgetPerTripCents: Math.round(Number(budget) * 100) },
       });
@@ -228,7 +237,7 @@ export function ProfileSetup({ state, actions, onClose }: TrialBridgeAppProps & 
               });
             }
             return (
-              <fieldset key={index}>
+              <fieldset key={row.rowKey}>
                 <legend>Previous treatment {index + 1}</legend>
                 <div className="tb-grid">
                   <label>
@@ -279,7 +288,13 @@ export function ProfileSetup({ state, actions, onClose }: TrialBridgeAppProps & 
               patch({
                 priorTreatment: [
                   ...draft.priorTreatment,
-                  { agent: "", lastDose: "", line: null, reasonStopped: null },
+                  {
+                    rowKey: `new-${nextRow.current++}`,
+                    agent: "",
+                    lastDose: "",
+                    line: null,
+                    reasonStopped: null,
+                  },
                 ],
               })
             }
@@ -311,7 +326,7 @@ export function ProfileSetup({ state, actions, onClose }: TrialBridgeAppProps & 
               });
             }
             return (
-              <fieldset key={index}>
+              <fieldset key={row.rowKey}>
                 <legend>Medicine {index + 1}</legend>
                 <div className="tb-grid">
                   <label>
@@ -351,7 +366,12 @@ export function ProfileSetup({ state, actions, onClose }: TrialBridgeAppProps & 
           <button
             type="button"
             onClick={() =>
-              patch({ medications: [...draft.medications, { name: "", frequency: "", lastDose: null }] })
+              patch({
+                medications: [
+                  ...draft.medications,
+                  { rowKey: `new-${nextRow.current++}`, name: "", frequency: "", lastDose: null },
+                ],
+              })
             }
           >
             Add medicine
