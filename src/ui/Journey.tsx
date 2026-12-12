@@ -52,8 +52,9 @@ export function Journey(props: TrialBridgeAppProps) {
   const [tripMessage, setTripMessage] = useState("");
   const [searching, setSearching] = useState(false);
   const [pendingId, setPendingId] = useState<string | null>(null);
-  const checking = Boolean(state.busy && pendingId);
-  const selected = state.sites.find((item) => item.id === (checking ? pendingId : state.selectedSiteId));
+  const pendingSite = state.pendingSiteId ?? pendingId;
+  const checking = Boolean(state.busy && pendingSite);
+  const selected = state.sites.find((item) => item.id === (checking ? pendingSite : state.selectedSiteId));
   useEffect(() => {
     if (pendingId && !state.busy) setPendingId(null);
   }, [state.busy, pendingId]);

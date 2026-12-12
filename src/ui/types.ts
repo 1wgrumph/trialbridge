@@ -226,6 +226,7 @@ export interface TrialBridgeViewState {
   providerModes: Record<ProviderKey, ProviderMode>;
   skillReplay: SkillReplayComparison | null;
   activityStage?: "support" | "assessment" | "idle" | "discovering";
+  pendingSiteId?: string | null;
   busy?: boolean;
   error?: string | null;
   canUndo?: boolean;

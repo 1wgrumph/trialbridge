@@ -493,6 +493,7 @@ export function SiteDetailTabs({
             id={panelId + "-" + index}
             type="button"
             role="tab"
+            data-study-tab={index}
             aria-controls={panelId}
             tabIndex={index === tab ? 0 : -1}
             aria-selected={index === tab}
