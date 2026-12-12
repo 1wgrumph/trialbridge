@@ -15,7 +15,7 @@ import type { ClinicalFinding, CustomProfileInput, TrialBridgeAppProps } from ".
 
 const steps = ["About this sample", "Tests and results", "Treatment history", "Travel and meals"];
 
-function CancerType({ value, onChange }: { value: string; onChange(value: string): void }) {
+export function CancerType({ value, onChange }: { value: string; onChange(value: string): void }) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState(value);
@@ -166,15 +166,17 @@ function Age({ value, onChange }: { value: string; onChange(value: string): void
 }
 
 export function CustomProfileStart({
+  initialCondition = "",
   busy,
   onSearch,
   onBack,
 }: {
+  initialCondition?: string;
   busy?: boolean;
   onSearch?: (input: CustomProfileInput) => void | Promise<void>;
   onBack(): void;
 }) {
-  const [condition, setCondition] = useState("");
+  const [condition, setCondition] = useState(initialCondition);
   const [age, setAge] = useState("");
   const [stage, setStage] = useState("");
   const [origin, setOrigin] = useState("");

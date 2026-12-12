@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { publicOrigin } from "../navigator/skills/patient-onboarding/conditions.ts";
 import { Icon } from "./Artwork.tsx";
 import { amount, Citation, duration, place, readable } from "./common.tsx";
@@ -108,7 +108,10 @@ export function SiteExplorer({
   actions,
   onInspect,
 }: TrialBridgeAppProps & { onInspect?(id: string): void }) {
-  const [showMap, setMap] = useState<boolean | null>(null);
+  const [showMap, setMap] = useState(false);
+  const [page, setPage] = useState(0);
+  const [focus, setFocus] = useState<string | null>(null);
+  const pageSize = 6;
   const refs = useRef(new Map<string, HTMLButtonElement>());
   const { sites, comparedSiteIds, sortBy, travelBySite } = state;
   const origin = publicOrigin(state.profile.origin);
@@ -124,28 +127,53 @@ export function SiteExplorer({
   }
   const sorted = [...sites].sort((a, b) => (value(a) ?? Infinity) - (value(b) ?? Infinity));
   const compared = sorted.filter((site) => comparedSiteIds.includes(site.id));
-  function select(site: SiteCandidate) {
-    actions.onSelectSite(site.id);
-    refs.current.get(site.id)?.focus();
+  const currentPage = Math.max(0, Math.min(page, Math.ceil(sorted.length / pageSize) - 1));
+  const offset = currentPage * pageSize;
+  const visible = sorted.slice(offset, offset + pageSize);
+  function goTo(index: number) {
+    setPage(Math.floor(index / pageSize));
+    setFocus(sorted[index]?.id ?? null);
   }
+  function select(site: SiteCandidate) {
+    if (state.busy) return;
+    goTo(sorted.indexOf(site));
+    actions.onSelectSite(site.id);
+  }
+  useEffect(() => {
+    if (focus) {
+      refs.current.get(focus)?.focus();
+      setFocus(null);
+    }
+  }, [focus]);
   return (
     <section aria-label="Site results">
       <div className="tb-between tb-toolbar">
-        <div className="tb-segment">
-          {availableScopes.map(([scope, label]) => (
-            <button
-              type="button"
-              key={scope}
-              aria-pressed={scope === state.geographyScope}
-              onClick={() => actions.onChangeScope(scope, state.radiusMiles)}
-            >
-              {scope === "AUSTIN_RADIUS" && origin ? `${origin.city} area` : label}
-            </button>
-          ))}
-        </div>
+        <label className="tb-sort">
+          Area
+          <select
+            value={state.geographyScope}
+            disabled={state.busy}
+            onChange={(e) => {
+              setPage(0);
+              actions.onChangeScope(e.target.value as GeographyScope, state.radiusMiles);
+            }}
+          >
+            {availableScopes.map(([scope, label]) => (
+              <option value={scope} key={scope}>
+                {scope === "AUSTIN_RADIUS" && origin ? origin.city + " area" : label}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="tb-sort">
           Sort sites by
-          <select value={sortBy} onChange={(e) => actions.onChangeSort(e.target.value as SiteSortKey)}>
+          <select
+            value={sortBy}
+            onChange={(e) => {
+              setPage(0);
+              actions.onChangeSort(e.target.value as SiteSortKey);
+            }}
+          >
             {Object.entries(sorts).map(([key, label]) => (
               <option value={key} key={key}>
                 {label}
@@ -171,26 +199,18 @@ export function SiteExplorer({
       )}
       <div className="tb-between tb-count">
         <div role="status">
-          <b>{sites.length} sites shown</b> · {state.studyCount}{" "}
-          {state.studyCount === 1 ? "study" : "studies"} {state.sitesPartial && " · Partial results"}
+          <b>
+            {sites.length > pageSize
+              ? offset + 1 + "–" + (offset + visible.length) + " of " + sites.length + " sites"
+              : sites.length + " sites shown"}
+          </b>{" "}
+          · {state.studyCount} {state.studyCount === 1 ? "study" : "studies"}{" "}
+          {state.sitesPartial && " · Partial results"}
         </div>
         {sites.length > 0 && (
-          <button
-            type="button"
-            className={"tb-link " + (showMap === null ? "tb-default-map" : "")}
-            onClick={() => setMap(!(showMap ?? window.matchMedia("(min-width: 840px)").matches))}
-          >
+          <button type="button" className="tb-link" aria-expanded={showMap} onClick={() => setMap(!showMap)}>
             <Icon name="map" />
-            {showMap === null ? (
-              <>
-                <span className="tb-show">Show map</span>
-                <span className="tb-hide">Hide map</span>
-              </>
-            ) : showMap ? (
-              "Hide map"
-            ) : (
-              "Show map"
-            )}
+            {showMap ? "Hide map" : "Show map"}
           </button>
         )}
       </div>
@@ -218,16 +238,16 @@ export function SiteExplorer({
         </div>
       )}
       {sites.length > 0 && (
-        <div className="tb-explorer" data-map={showMap === null ? "auto" : String(showMap)}>
+        <div className="tb-explorer" data-map={String(showMap)}>
           <div className="tb-sites">
-            {sorted.map((site, index) => {
+            {visible.map((site, index) => {
               const checked = comparedSiteIds.includes(site.id);
               const selected = site.id === state.selectedSiteId;
               return (
                 <article className="tb-site" key={site.id} data-selected={selected}>
                   <div className="tb-between">
                     <span className="tb-location">
-                      <span className="tb-number">{index + 1}</span>
+                      <span className="tb-number">{offset + index + 1}</span>
                       {place(site)}
                     </span>
                     <span className="tb-tag">Site · {readable(site.localStatus)}</span>
@@ -240,6 +260,7 @@ export function SiteExplorer({
                         if (node) refs.current.set(site.id, node);
                         else refs.current.delete(site.id);
                       }}
+                      disabled={state.busy}
                       aria-pressed={selected}
                       onClick={() => {
                         actions.onSelectSite(site.id);
@@ -282,22 +303,41 @@ export function SiteExplorer({
                 </article>
               );
             })}
-            {state.nextCursor && (
+            {sites.length > pageSize && (
+              <div className="tb-between tb-pages">
+                <button type="button" disabled={!currentPage} onClick={() => goTo(offset - pageSize)}>
+                  Previous
+                </button>
+                <small>
+                  Page {currentPage + 1} of {Math.ceil(sites.length / pageSize)}
+                </small>
+                <button
+                  type="button"
+                  disabled={offset + pageSize >= sites.length}
+                  onClick={() => goTo(offset + pageSize)}
+                >
+                  Show more
+                </button>
+              </div>
+            )}
+            {state.nextCursor && offset + visible.length >= sites.length && (
               <button disabled={state.busy} type="button" onClick={actions.onLoadMoreSites}>
                 Load more
               </button>
             )}
           </div>
-          <div className="tb-map-column">
-            <SiteMap sites={sorted} selected={state.selectedSiteId} onSelect={select} />
-            <div className="tb-note">
-              <Icon name="info" />
-              <div>
-                Ordered by {sorts[sortBy].toLowerCase()}. Ask each site if your study group has openings. Only
-                the trial team can confirm eligibility.
+          {showMap && (
+            <div className="tb-map-column">
+              <SiteMap sites={sorted} selected={state.selectedSiteId} onSelect={select} />
+              <div className="tb-note">
+                <Icon name="info" />
+                <div>
+                  Ordered by {sorts[sortBy].toLowerCase()}. Ask each site if your study group has openings.
+                  Only the trial team can confirm eligibility.
+                </div>
               </div>
             </div>
-          </div>
+          )}
         </div>
       )}
       {compared.length > 0 && (

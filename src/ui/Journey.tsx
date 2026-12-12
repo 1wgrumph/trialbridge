@@ -9,7 +9,7 @@ import { ScenarioChat } from "./ScenarioChat.tsx";
 import { ApprovalInboxTimeline, SkillImprovementPanel } from "./Activity.tsx";
 import { SiteExplorer } from "./SiteExplorer.tsx";
 import { nextQuestion, recallSteps, rememberStep, type JourneyMemory } from "../navigator/skills/index.ts";
-import { GuidedProfile, ProfileSetup, CustomProfileStart } from "./ProfileSetup.tsx";
+import { CancerType, GuidedProfile, ProfileSetup, CustomProfileStart } from "./ProfileSetup.tsx";
 import type { ClinicalFinding, CustomProfileInput, TrialBridgeAppProps } from "./types.ts";
 
 const studyFields: [string, RegExp][] = [
@@ -53,7 +53,8 @@ export function Journey(props: TrialBridgeAppProps) {
     if (pendingId && !state.busy) setPendingId(null);
   }, [state.busy, pendingId]);
   const [editing, setEditing] = useState(false);
-  const [starter, setStarter] = useState<"guided" | "profile" | null>(null);
+  const [starter, setStarter] = useState(false);
+  const [condition, setCondition] = useState("");
   const [memory, setMemory] = useState<JourneyMemory | null>(null);
   const [guide, setGuide] = useState<GuideMode | null>(null);
   const [pause, setPause] = useState<{ mode: GuideMode; caseId: string; siteId: string | null } | null>(null);
@@ -98,7 +99,8 @@ export function Journey(props: TrialBridgeAppProps) {
     setHome(false);
     setTripMessage("");
     setPendingId(null);
-    setStarter(null);
+    setStarter(false);
+    setCondition("");
     setGuide(null);
     setPause(null);
     setMemory(null);
@@ -114,7 +116,7 @@ export function Journey(props: TrialBridgeAppProps) {
   }, [caseId, resetViews]);
   async function startCustom(input: CustomProfileInput) {
     if (!actions.onOpenCustomProfile) return;
-    setEditing(starter === "profile");
+    setEditing(false);
     setSearching(true);
     try {
       await actions.onOpenCustomProfile(input);
@@ -149,7 +151,8 @@ export function Journey(props: TrialBridgeAppProps) {
               onClick={() => {
                 setChat(null);
                 setFocus(null);
-                setStarter(null);
+                setStarter(false);
+                setCondition("");
                 setHome(Boolean(caseId));
                 window.scrollTo(0, 0);
               }}
@@ -227,6 +230,7 @@ export function Journey(props: TrialBridgeAppProps) {
         )}
         {!caseId && starter ? (
           <CustomProfileStart
+            initialCondition={condition}
             busy={state.busy}
             onSearch={actions.onOpenCustomProfile ? startCustom : undefined}
             onBack={resetViews}
@@ -241,10 +245,7 @@ export function Journey(props: TrialBridgeAppProps) {
               <h1>
                 Find a trial that <em>fits your life.</em>
               </h1>
-              <p>
-                Explore cancer trial sites, see what a visit could cost and prepare questions for the care
-                team.
-              </p>
+              <p>Explore cancer trials and plan a visit with your care team.</p>
               {caseId ? (
                 <div className="tb-inline">
                   <button type="button" className="tb-primary" onClick={() => setHome(false)}>
@@ -263,27 +264,20 @@ export function Journey(props: TrialBridgeAppProps) {
                 </div>
               ) : (
                 <>
-                  <div className="tb-inline">
+                  <CancerType value={condition} onChange={setCondition} />
+                  <div className="tb-inline tb-start">
                     <button
                       type="button"
                       disabled={state.busy}
                       className="tb-primary"
-                      onClick={() => setStarter("guided")}
+                      onClick={() => setStarter(true)}
                     >
                       Start my journey <Icon name="arrow" />
                     </button>
-                    <button type="button" disabled={state.busy} onClick={openExample}>
+                    <button type="button" disabled={state.busy} className="tb-link" onClick={openExample}>
                       Try an Austin example
                     </button>
                   </div>
-                  <button
-                    type="button"
-                    className="tb-link tb-full-profile"
-                    disabled={state.busy}
-                    onClick={() => setStarter("profile")}
-                  >
-                    Build a sample profile
-                  </button>
                 </>
               )}
               <div className="tb-inline tb-fine">

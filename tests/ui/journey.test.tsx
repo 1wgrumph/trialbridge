@@ -47,9 +47,9 @@ describe("controlled patient journey", () => {
     state.caseId = null;
     const page = render(state);
     expect(page).toContain("Try an Austin example");
-    expect(page).toContain("Build a sample profile");
+    expect(page).toContain("Choose a cancer type");
     expect(page).toContain("Start my journey");
-    expect(page).not.toContain(state.profile.condition);
+    expect(page).not.toContain('value="' + state.profile.condition + '"');
     expect(page).not.toContain(state.sites[0].facility);
   });
 
@@ -251,7 +251,7 @@ describe("controlled patient journey", () => {
       "Load more",
       "Ask my doctor",
       "Ask the coordinator",
-      "Site map",
+      "Show map",
     ]) {
       expect(page).toContain(text);
     }
@@ -260,6 +260,20 @@ describe("controlled patient journey", () => {
       expect(page).toContain(choice);
   });
 
+  it("limits the first page to six results and preserves the total count", () => {
+    const state = createAustinDemoViewState();
+    state.sites = Array.from({ length: 101 }, (_, i) => ({
+      ...state.sites[0],
+      id: String(i),
+      facility: "Clinic " + i,
+    }));
+    const page = render(state);
+    expect(page).toContain("1–6 of 101 sites");
+    expect(page).toContain("Clinic 5");
+    expect(page).not.toContain("Clinic 6");
+    expect(page).toContain("Show more");
+    expect(page).not.toContain('aria-label="Site map"');
+  });
   it("keeps over-budget sites and partial estimates discoverable when sorted", () => {
     const state = createAustinDemoViewState();
     const [first, second] = state.sites;

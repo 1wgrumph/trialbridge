@@ -1104,3 +1104,56 @@ body:has(.tb-chat[open]) {
     font-size: 0.85rem;
   }
 }
+.tb .tb-start {
+  margin-top: 18px;
+}
+.tb .tb-start .tb-link {
+  padding: 0;
+}
+.tb .tb-welcome .tb-combo {
+  max-width: 500px;
+}
+.tb .tb-welcome .tb-combo button {
+  min-height: 44px;
+}
+.tb .tb-toolbar {
+  justify-content: flex-start;
+  gap: 12px;
+}
+.tb .tb-explorer[data-map="false"] .tb-sites {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  overflow: visible;
+  max-height: none;
+}
+.tb .tb-pages,
+.tb .tb-sites > button {
+  grid-column: 1 / -1;
+}
+@media (max-width: 839px) {
+  .tb .tb-explorer[data-map="false"] .tb-sites {
+    grid-template-columns: 1fr;
+  }
+  .tb .tb-toolbar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .tb .tb-toolbar .tb-sort {
+    display: grid;
+    gap: 4px;
+    font-size: 0.87rem;
+  }
+  .tb .tb-toolbar label.tb-sort select {
+    width: 100%;
+    padding-inline: 6px;
+  }
+  .tb .tb-count {
+    margin-block: 6px;
+  }
+  .tb .tb-conversation {
+    margin-block: 16px;
+  }
+  .tb .tb-profile-line {
+    margin: 6px 0 8px;
+  }
+}

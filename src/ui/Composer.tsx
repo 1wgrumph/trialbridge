@@ -1,7 +1,7 @@
 "use client";
 import { useState, useId } from "react";
 import { Icon } from "./Artwork.tsx";
-import { money } from "./common.tsx";
+import { money, place } from "./common.tsx";
 import {
   ConversationLog,
   type NavigatorConversation,
@@ -22,6 +22,32 @@ interface ComposerProps {
   onResults(): void;
 }
 
+function searchAnswer(text: string, state: TrialBridgeViewState) {
+  const summary =
+    state.sites.length +
+    " sites across " +
+    state.studyCount +
+    " studies in these results." +
+    (state.sitesPartial ? " More sites may be available." : "");
+  if (/\b(?:closest|nearest|near|nearby|far|distance|miles?)\b/i.test(text)) {
+    const nearest = state.sites
+      .filter((item) => item.distanceMiles != null)
+      .sort((a, b) => (a.distanceMiles ?? Infinity) - (b.distanceMiles ?? Infinity))[0];
+    return nearest
+      ? "The closest site with a distance estimate is " +
+          nearest.facility +
+          " in " +
+          place(nearest) +
+          ", about " +
+          nearest.distanceMiles +
+          " miles from " +
+          state.profile.origin +
+          "."
+      : "No distance estimates are available for these sites.";
+  }
+  if (/\b(?:many|count|total|number)\b/i.test(text)) return summary;
+  return summary + " Choose a site below for details about that study.";
+}
 export function Composer({
   state,
   site,
@@ -98,6 +124,11 @@ export function Composer({
           <strong>{site.facility}</strong> · {site.nctId}
         </p>
       )}
+      {needsSite && !site && (
+        <p role="status" className="tb-note">
+          {searchAnswer(text, state)}
+        </p>
+      )}
       {site && !checking && <ConversationLog turns={conversation.turns} />}
       <form
         className="tb-composer"
@@ -113,7 +144,7 @@ export function Composer({
           aria-label="Ask TrialBridge"
           aria-describedby={hint}
           placeholder={
-            site ? "Ask about the study, care team or travel…" : "What would you like to know about a trial?"
+            site ? "Ask about the study, care team or travel…" : "Which trial site is closest to me?"
           }
           onChange={(event) => {
             setText(event.target.value);
@@ -126,14 +157,14 @@ export function Composer({
             {!site
               ? needsSite
                 ? "Choose a site below, then ask your question."
-                : "Select a site to ask about the study, care team or travel."
+                : "Ask about distance or how many sites are listed."
               : clarify
                 ? "Choose a topic below to help me understand."
                 : "Study · Care team · Travel"}
           </small>
           <button
             type="submit"
-            aria-label={site ? "Ask about this site" : "Choose a site for this question"}
+            aria-label={site ? "Ask about this site" : "Ask about these results"}
             className="tb-primary"
             disabled={busy || !text.trim()}
           >
@@ -141,7 +172,7 @@ export function Composer({
           </button>
         </div>
       </form>
-      {site && <NavigatorQuestions inline onAsk={ask} busy={busy} />}
+      {site && !checking && <NavigatorQuestions inline onAsk={ask} busy={busy} />}
       {((needsSite && !site) || site) && state.sites.length > 0 && (
         <button type="button" className="tb-link" onClick={onResults}>
           View all {state.sites.length} sites <Icon name="arrow" />
