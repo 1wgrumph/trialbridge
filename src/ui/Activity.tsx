@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { money, readable } from "./common.tsx";
 import { Items } from "./SiteDetailTabs.tsx";
-import type { ActionProposal, TrialBridgeAppProps } from "./types.ts";
+import type { ActionProposal, TimelineEvent, TrialBridgeAppProps } from "./types.ts";
 
 const groups = ["Needs you", "Waiting for others", "Completed"];
 function group(proposal: ActionProposal) {
@@ -108,15 +108,7 @@ function Review({ proposal, actions, state }: TrialBridgeAppProps & { proposal: 
         </div>
       </dl>
       <Items values={proposal.conditions} />
-      <details>
-        <summary>Review reference</summary>
-        <p>
-          {proposal.id} · Case version {proposal.caseVersion ?? "unknown"} · Scenario version{" "}
-          {proposal.scenarioVersion ?? "unknown"}
-        </p>
-        <p>Payload digest · {proposal.digest}</p>
-        <p>Simulator reference · {proposal.reference ?? "None"}</p>
-      </details>
+
       {proposal.reply && (
         <>
           <h3>Simulated reply</h3>
@@ -187,6 +179,34 @@ function Review({ proposal, actions, state }: TrialBridgeAppProps & { proposal: 
   );
 }
 
+const activityLabels = new Map([
+  ["trial-discovery", "Trial site search"],
+  ["criterion-explanation", "Study criteria"],
+  ["support-research", "Local support search"],
+  ["travel-replan", "Travel estimate"],
+  ["action-review", "Draft review"],
+]);
+
+function TimelineEntry({ event }: { event: TimelineEvent }) {
+  // Technical trace details stay in the session. Only describe known actions and modes.
+  const trace = event.kind === "skill";
+  const [name, , result] = event.reason.split(" · ");
+  const title = trace ? (activityLabels.get(name.split("@")[0]) ?? "Search update") : readable(event.kind);
+  const mode =
+    event.mode ??
+    (trace && ["live", "snapshot", "unavailable", "simulated"].includes(result) ? result : null);
+  return (
+    <li>
+      <strong>{title}</strong>
+      {!trace && <p>{event.reason}</p>}
+      <small className="tb-block">
+        <time dateTime={event.at}>{event.at.replace("T", " ").replace(/(?:\.\d+)?Z$/, " UTC")}</time>
+        {mode && ` · ${readable(mode)}`}
+      </small>
+    </li>
+  );
+}
+
 export function ApprovalInboxTimeline(props: TrialBridgeAppProps) {
   const { state } = props;
   const context = JSON.stringify([
@@ -223,16 +243,15 @@ export function ApprovalInboxTimeline(props: TrialBridgeAppProps) {
       </section>
       <section aria-label="Case timeline" className="tb-card">
         <h2>Case timeline</h2>
-        <Items values={state.unresolved} />
+        <Items
+          values={state.unresolved?.map((reason) => {
+            const proposal = state.proposals.find((item) => reason.startsWith(item.id + ": "));
+            return proposal ? `${proposal.recipient} · ${reason.slice(proposal.id.length + 2)}` : reason;
+          })}
+        />
         <ol className="tb-list">
           {state.timeline.map((event) => (
-            <li key={event.id}>
-              <strong>{readable(event.kind)}</strong>
-              <p>{event.reason}</p>
-              <small>
-                <time dateTime={event.at}>{event.at}</time> · {readable(event.mode ?? "simulated")}
-              </small>
-            </li>
+            <TimelineEntry key={event.id} event={event} />
           ))}
         </ol>
         {!state.timeline.length && <p>Decisions and simulated replies will appear here.</p>}
@@ -295,10 +314,6 @@ export function SkillImprovementPanel({ state, actions }: TrialBridgeAppProps) {
           <p>
             {replay.proposal.failedAssertion} A reviewed version change is required to adopt the proposal.
           </p>
-          <small>
-            {replay.proposal.skillId} · {replay.proposal.fixtureId} · {replay.proposal.correction} · Base{" "}
-            {replay.proposal.baseDigest}
-          </small>
         </div>
       )}
     </section>

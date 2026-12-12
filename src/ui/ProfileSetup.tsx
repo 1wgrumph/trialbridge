@@ -3,10 +3,252 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { answerPatch, type nextQuestion } from "../navigator/skills/index.ts";
 import { Icon } from "./Artwork.tsx";
-import { Citation } from "./common.tsx";
-import type { ClinicalFinding, TrialBridgeAppProps } from "./types.ts";
+import { Citation, readable } from "./common.tsx";
+import {
+  conditionSuggestions,
+  oncologyConditions,
+  originOptions,
+  publicStage,
+  stageOptions,
+} from "../navigator/skills/patient-onboarding/conditions.ts";
+import type { ClinicalFinding, CustomProfileInput, TrialBridgeAppProps } from "./types.ts";
 
 const steps = ["About this sample", "Tests and results", "Treatment history", "Travel and meals"];
+
+function CancerType({ value, onChange }: { value: string; onChange(value: string): void }) {
+  const id = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const [query, setQuery] = useState(value);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const matches = conditionSuggestions(query);
+  const needsLocation = /squamous/i.test(query) && matches.length === 0;
+  function choose(condition: string) {
+    if (!oncologyConditions.includes(condition)) return;
+    input.current?.setCustomValidity("");
+    setQuery(condition);
+    setOpen(false);
+    setActive(-1);
+    onChange(condition);
+  }
+  function move(direction: number) {
+    if (!matches.length) return;
+    const next =
+      active === -1 && direction < 0
+        ? matches.length - 1
+        : (active + direction + matches.length) % matches.length;
+    setOpen(true);
+    setActive(next);
+    document.getElementById(`${id}-option-${next}`)?.scrollIntoView({ block: "nearest" });
+  }
+  return (
+    <div className="tb-combo">
+      <label htmlFor={id}>Cancer type</label>
+      <input
+        id={id}
+        ref={input}
+        role="combobox"
+        autoComplete="off"
+        required
+        maxLength={100}
+        aria-autocomplete="list"
+        aria-expanded={open && matches.length > 0}
+        aria-controls={id + "-choices"}
+        aria-activedescendant={open && active >= 0 ? `${id}-option-${active}` : undefined}
+        aria-describedby={id + "-hint"}
+        placeholder="Choose a cancer type"
+        value={query}
+        onFocus={() => setOpen(true)}
+        onClick={() => setOpen(true)}
+        onBlur={() => {
+          setOpen(false);
+          setActive(-1);
+        }}
+        onChange={(event) => {
+          setQuery(event.target.value);
+          event.target.setCustomValidity("Choose a cancer type from the list.");
+          onChange("");
+          setActive(-1);
+          setOpen(true);
+        }}
+        onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return;
+          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            move(event.key === "ArrowDown" ? 1 : -1);
+          } else if (event.key === "Enter" && open) {
+            event.preventDefault();
+            if (active >= 0) choose(matches[active]);
+          } else if (event.key === "Escape") {
+            event.preventDefault();
+            setOpen(false);
+            setActive(-1);
+          }
+        }}
+      />
+      <div
+        id={id + "-choices"}
+        role="listbox"
+        aria-label="Cancer type suggestions"
+        hidden={!open || !matches.length}
+      >
+        {matches.map((name, index) => (
+          <button
+            type="button"
+            key={name}
+            role="option"
+            tabIndex={-1}
+            aria-selected={index === active}
+            id={`${id}-option-${index}`}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => choose(name)}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      <small id={id + "-hint"} role="status">
+        {needsLocation
+          ? "Where did the cancer start? Add the part of the body your care team mentioned."
+          : !matches.length
+            ? "Try a shorter word or ask the care team for the cancer type."
+            : value && query === value
+              ? "Selected from the list."
+              : "Type a few letters or use your keyboard’s dictation, then choose a match."}
+      </small>
+    </div>
+  );
+}
+
+function Stage({ value, onChange }: { value: string; onChange(value: string): void }) {
+  return (
+    <label>
+      What stage were you told?
+      <select value={publicStage(value) ?? ""} onChange={(event) => onChange(event.target.value)}>
+        <option value="">I don't know / Skip</option>
+        {stageOptions.map((stage) => (
+          <option key={stage}>{stage}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function Origin({ value, onChange }: { value: string; onChange(value: string): void }) {
+  return (
+    <label>
+      Starting location
+      <select required value={value} onChange={(event) => onChange(event.target.value)}>
+        <option value="">Choose a starting city</option>
+        {originOptions.map((origin) => (
+          <option key={origin}>{origin}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function Age({ value, onChange }: { value: string; onChange(value: string): void }) {
+  return (
+    <label>
+      Age in years
+      <input
+        type="number"
+        required
+        min="1"
+        max="120"
+        step="1"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </label>
+  );
+}
+
+export function CustomProfileStart({
+  busy,
+  onSearch,
+  onBack,
+}: {
+  busy?: boolean;
+  onSearch?: (input: CustomProfileInput) => void | Promise<void>;
+  onBack(): void;
+}) {
+  const [condition, setCondition] = useState("");
+  const [age, setAge] = useState("");
+  const [stage, setStage] = useState("");
+  const [origin, setOrigin] = useState("");
+  const [starting, setStarting] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    heading.current?.focus();
+  }, []);
+  async function search() {
+    if (
+      !onSearch ||
+      starting ||
+      busy ||
+      !oncologyConditions.includes(condition) ||
+      !originOptions.includes(origin)
+    )
+      return;
+    setStarting(true);
+    setFailed(false);
+    try {
+      await onSearch({ condition, ageYears: Number(age), origin, stage });
+    } catch {
+      setFailed(true);
+    } finally {
+      setStarting(false);
+    }
+  }
+  return (
+    <form
+      className="tb-card tb-guide"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void search();
+      }}
+    >
+      <span className="tb-eyebrow">
+        <Icon name="profile" />
+        Fictional profile
+      </span>
+      <h1 tabIndex={-1} ref={heading}>
+        Who are we searching for?
+      </h1>
+      <p>
+        Choose a cancer type and a starting city for a sample patient. Use a fictional age and leave personal
+        details out.
+      </p>
+      <CancerType value={condition} onChange={setCondition} />
+      <div className="tb-grid">
+        <Age value={age} onChange={setAge} />
+        <Stage value={stage} onChange={setStage} />
+      </div>
+      <Origin value={origin} onChange={setOrigin} />
+      <div className="tb-fine tb-inline">
+        <Icon name="map" />
+        Search starts nationwide. You can narrow the area later.
+      </div>
+      {!onSearch && <p role="status">Custom search is unavailable in this session.</p>}
+      {failed && <p role="alert">We couldn't open this profile. Check the selections and try again.</p>}
+      <div className="tb-actions tb-between">
+        <button type="button" onClick={onBack} disabled={busy || starting}>
+          Back
+        </button>
+        <button
+          className="tb-primary"
+          type="submit"
+          disabled={busy || starting || !onSearch || !condition || !age || !origin}
+        >
+          Search for trials <Icon name="arrow" />
+        </button>
+      </div>
+    </form>
+  );
+}
 
 function Optional({
   label,
@@ -82,7 +324,9 @@ export function ProfileSetup({ state, actions, onClose }: TrialBridgeAppProps & 
   function preferences(data: Partial<typeof prefs>) {
     patch({ preferences: { ...prefs, ...data } });
   }
-  const [budget, setBudget] = useState(String(prefs.budgetPerTripCents / 100));
+  const [budget, setBudget] = useState(
+    prefs.budgetPerTripCents ? String(prefs.budgetPerTripCents / 100) : "",
+  );
   const [age, setAge] = useState(String(draft.ageYears));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
@@ -146,38 +390,34 @@ export function ProfileSetup({ state, actions, onClose }: TrialBridgeAppProps & 
       </div>
       {step === 0 && (
         <div className="tb-grid">
-          <label>
-            What cancer type were you told you have?
-            <input
-              required
-              maxLength={120}
-              pattern=".*\S.*"
-              value={draft.condition}
-              onChange={(e) => patch({ condition: e.target.value })}
-            />
-          </label>
-          <label>
-            Age in years
-            <input
-              type="number"
-              required
-              min="1"
-              max="120"
-              value={age}
-              onChange={(e) => setAge(e.target.value)}
-            />
-          </label>
-          <Optional label="Stage" value={draft.stage} onChange={(stage) => patch({ stage: stage ?? "" })} />
-          <label>
-            Starting city or ZIP code
-            <input
-              maxLength={60}
-              required
-              pattern=".*\S.*"
-              value={draft.origin}
-              onChange={(e) => patch({ origin: e.target.value })}
-            />
-          </label>
+          <CancerType
+            value={draft.condition}
+            onChange={(condition) => {
+              if (!condition || condition === draft.condition) return;
+              patch({
+                condition,
+                stage: "",
+                biomarkers: {},
+                priorTreatment: [],
+                medications: [],
+                currentTherapy: null,
+                supplements: null,
+                imagingDate: { status: "unknown" },
+                performanceStatus: null,
+                labResults: null,
+                visitConfirmed: false,
+              });
+            }}
+          />
+          <Age value={age} onChange={setAge} />
+          <Stage value={draft.stage} onChange={(stage) => patch({ stage })} />
+          <Origin value={draft.origin} onChange={(origin) => patch({ origin })} />
+          {draft.condition !== state.profile.condition && (
+            <p role="status">
+              Changing the cancer type clears the previous sample's clinical history. You can review these
+              fields before saving.
+            </p>
+          )}
         </div>
       )}
       {step === 1 && (
@@ -387,7 +627,7 @@ export function ProfileSetup({ state, actions, onClose }: TrialBridgeAppProps & 
               min="0"
               max="10000000"
               step="0.01"
-              required
+              placeholder="Not set"
               value={budget}
               onChange={(e) => setBudget(e.target.value)}
             />
@@ -507,7 +747,7 @@ export function GuidedProfile({ state, actions, question, evidence, onStep, onPa
                 <blockquote>{evidence.sourcePassage}</blockquote>
                 <Citation
                   url={evidence.sourceUrl}
-                  label={evidence.evidenceIds.join(" · ")}
+                  label={`Study criteria · ${readable(evidence.mode ?? state.providerModes.registry)}`}
                   at={evidence.retrievedAt}
                 />
               </>

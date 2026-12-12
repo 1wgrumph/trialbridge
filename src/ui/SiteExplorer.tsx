@@ -14,7 +14,7 @@ const scopes: [GeographyScope, string][] = [
   ["US", "Nationwide (US)"],
   ["TX", "Texas"],
   ["REGIONAL", "Regional"],
-  ["AUSTIN_RADIUS", "Austin area"],
+  ["AUSTIN_RADIUS", "Local area"],
 ];
 
 function SiteMap({
@@ -135,8 +135,8 @@ export function SiteExplorer({
               aria-pressed={scope === state.geographyScope}
               onClick={() => actions.onChangeScope(scope, state.radiusMiles)}
             >
-              {scope === "AUSTIN_RADIUS" && !state.profile.origin.toLowerCase().includes("austin")
-                ? "Local area"
+              {scope === "AUSTIN_RADIUS" && state.profile.origin
+                ? `${state.profile.origin.split(",")[0]} area`
                 : label}
             </button>
           ))}
@@ -258,7 +258,7 @@ export function SiteExplorer({
                       {site.distanceMiles == null ? "Distance unknown" : site.distanceMiles + " mi"}
                     </span>
                     <span>{duration(site.travelMinutes)} travel</span>
-                    <span>{amount(travelBySite[site.id])} cost</span>
+                    <span>Estimated cost · {amount(travelBySite[site.id])}</span>
                   </div>
                   <div className="tb-between">
                     <Citation
@@ -317,7 +317,7 @@ export function SiteExplorer({
                 ) : (
                   <p>Awaiting review</p>
                 )}
-                <strong>Practical fit</strong>
+                <strong>Practical fit · Travel estimates</strong>
                 <p>
                   {site.distanceMiles == null ? "Distance unknown" : site.distanceMiles + " mi"} ·{" "}
                   {duration(site.travelMinutes)} · {amount(travelBySite[site.id])}
