@@ -1,0 +1,20 @@
+[
+  {
+    "id": "missing-imaging",
+    "input": { "siteId": "site-1", "profileVersion": 1 },
+    "expected": {
+      "findings": [
+        {
+          "criterionId": "inc-2",
+          "criterionRef": "NCT09000001#inclusion-2",
+          "factRef": "imagingDate",
+          "state": "unknown",
+          "explanation": "The synthetic profile has no imaging date.",
+          "question": "When was the most recent imaging scan performed?",
+          "evidenceIds": ["ev-crit-2"]
+        }
+      ],
+      "questions": ["When was the most recent imaging scan performed?"]
+    }
+  }
+]
