@@ -63,6 +63,8 @@ describe("controlled patient journey", () => {
     expect(form).toContain("Age in years");
     expect(form).toContain("Starting location");
     expect(form).toContain("Choose a starting city");
+    expect(form).toContain("How far could you travel?");
+    expect(form).toContain("Use a ZIP code");
     expect(form).toContain("Search for trials");
     expect(form).not.toContain("paclitaxel");
     expect(form).not.toContain("most recent scan");

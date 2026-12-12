@@ -1262,3 +1262,16 @@ body:has(.tb-chat[open]) {
     font-size: 0.81rem;
   }
 }
+.tb .tb-confirm-profile label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  max-width: 440px;
+  margin: 8px 0;
+}
+.tb .tb-confirm-profile label select {
+  width: auto;
+  margin: 0;
+  font-size: 0.95rem;
+}

@@ -55,7 +55,7 @@ export function Journey(props: TrialBridgeAppProps) {
   }, [state.busy, pendingId]);
   const [editing, setEditing] = useState(false);
   const [starter, setStarter] = useState(false);
-  const [condition, setCondition] = useState("");
+  const [formDraft, setFormDraft] = useState<Partial<CustomProfileInput>>({});
   const [memory, setMemory] = useState<JourneyMemory | null>(null);
   const [guide, setGuide] = useState<GuideMode | null>(null);
   const [pause, setPause] = useState<{ mode: GuideMode; caseId: string; siteId: string | null } | null>(null);
@@ -101,7 +101,7 @@ export function Journey(props: TrialBridgeAppProps) {
     setTripMessage("");
     setPendingId(null);
     setStarter(false);
-    setCondition("");
+    setFormDraft({});
     setGuide(null);
     setPause(null);
     setMemory(null);
@@ -153,7 +153,7 @@ export function Journey(props: TrialBridgeAppProps) {
                 setChat(null);
                 setFocus(null);
                 setStarter(false);
-                setCondition("");
+                setFormDraft({});
                 setHome(Boolean(caseId));
                 window.scrollTo(0, 0);
               }}
@@ -231,7 +231,7 @@ export function Journey(props: TrialBridgeAppProps) {
         )}
         {!caseId && starter ? (
           <CustomProfileStart
-            initialCondition={condition}
+            initial={formDraft}
             busy={state.busy}
             onSearch={actions.onOpenCustomProfile ? startCustom : undefined}
             onBack={resetViews}
@@ -242,7 +242,7 @@ export function Journey(props: TrialBridgeAppProps) {
             onSearch={actions.onOpenCustomProfile ? startCustom : undefined}
             onExample={openExample}
             onForm={(draft) => {
-              setCondition(draft.condition ?? "");
+              setFormDraft(draft);
               setStarter(true);
             }}
           />

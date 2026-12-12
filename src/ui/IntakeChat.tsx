@@ -6,6 +6,7 @@ import {
   publicOrigin,
   publicStage,
 } from "../navigator/skills/patient-onboarding/conditions.ts";
+import { Radius } from "./ProfileSetup.tsx";
 import { Dictate } from "./Dictate.tsx";
 import { Icon } from "./Artwork.tsx";
 import type { CustomProfileInput } from "./types.ts";
@@ -94,9 +95,12 @@ export function IntakeChat({ busy, onSearch, onExample, onForm }: Props) {
           <div className="tb-confirm-profile">
             <p>
               <strong>{profile.condition}</strong>
-              {profile.stage && " · " + profile.stage} · Age {profile.ageYears} · {profile.origin} ·{" "}
-              {profile.radiusMiles ? "Within " + profile.radiusMiles + " miles" : "Nationwide"}
+              {profile.stage && " · " + profile.stage} · Age {profile.ageYears} · {profile.origin}
             </p>
+            <Radius
+              miles={profile.radiusMiles}
+              onChange={(radiusMiles) => setDraft({ ...draft, radiusMiles })}
+            />
             <small>
               Distances are straight-line estimates from the center of the area. Your ZIP stays in this app.
             </small>
@@ -151,6 +155,7 @@ export function IntakeChat({ busy, onSearch, onExample, onForm }: Props) {
           <small>Use fictional details only.</small>
           <div className="tb-inline">
             <Dictate
+              key={turns.length}
               disabled={busy}
               onText={(value) => {
                 setText((current) => (current + " " + value).trim().slice(0, 480));

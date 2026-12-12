@@ -8,6 +8,8 @@ import {
   conditionSuggestions,
   oncologyConditions,
   originOptions,
+  publicOrigin,
+  isSupportedZip,
   publicStage,
   stageOptions,
 } from "../navigator/skills/patient-onboarding/conditions.ts";
@@ -135,13 +137,69 @@ function Stage({ value, onChange }: { value: string; onChange(value: string): vo
 }
 
 function Origin({ value, onChange }: { value: string; onChange(value: string): void }) {
+  const [zip, setZip] = useState(isSupportedZip(value));
+  const invalid = value.length === 5 && !isSupportedZip(value);
+  return (
+    <div>
+      {zip ? (
+        <>
+          <label>
+            ZIP code
+            <input
+              required
+              inputMode="numeric"
+              pattern="[0-9]{5}"
+              maxLength={5}
+              autoComplete="off"
+              value={value}
+              aria-invalid={invalid}
+              onChange={(event) => {
+                const digits = event.target.value.replace(/[^0-9]/g, "");
+                event.target.setCustomValidity(
+                  isSupportedZip(digits) ? "" : "Choose a supported ZIP code or use a city.",
+                );
+                onChange(digits);
+              }}
+            />
+          </label>
+          {invalid && <p role="alert">We couldn't find that ZIP code. Choose a city instead.</p>}
+          <small>Your ZIP stays in this app.</small>
+        </>
+      ) : (
+        <label>
+          Starting location
+          <select required value={value} onChange={(event) => onChange(event.target.value)}>
+            <option value="">Choose a starting city</option>
+            {originOptions.map((origin) => (
+              <option key={origin}>{origin}</option>
+            ))}
+          </select>
+        </label>
+      )}
+      <button
+        type="button"
+        className="tb-link"
+        onClick={() => {
+          onChange("");
+          setZip(!zip);
+        }}
+      >
+        {zip ? "Use a city instead" : "Use a ZIP code"}
+      </button>
+    </div>
+  );
+}
+
+export function Radius({ miles, onChange }: { miles?: number; onChange(miles?: number): void }) {
   return (
     <label>
-      Starting location
-      <select required value={value} onChange={(event) => onChange(event.target.value)}>
-        <option value="">Choose a starting city</option>
-        {originOptions.map((origin) => (
-          <option key={origin}>{origin}</option>
+      How far could you travel?
+      <select value={miles ?? ""} onChange={(event) => onChange(Number(event.target.value) || undefined)}>
+        <option value="">Nationwide</option>
+        {[25, 50, 100, 150, 250].map((distance) => (
+          <option key={distance} value={distance}>
+            Within {distance} miles
+          </option>
         ))}
       </select>
     </label>
@@ -166,20 +224,21 @@ function Age({ value, onChange }: { value: string; onChange(value: string): void
 }
 
 export function CustomProfileStart({
-  initialCondition = "",
+  initial = {},
   busy,
   onSearch,
   onBack,
 }: {
-  initialCondition?: string;
+  initial?: Partial<CustomProfileInput>;
   busy?: boolean;
   onSearch?: (input: CustomProfileInput) => void | Promise<void>;
   onBack(): void;
 }) {
-  const [condition, setCondition] = useState(initialCondition);
-  const [age, setAge] = useState("");
-  const [stage, setStage] = useState("");
-  const [origin, setOrigin] = useState("");
+  const [condition, setCondition] = useState(initial.condition ?? "");
+  const [age, setAge] = useState(initial.ageYears?.toString() ?? "");
+  const [stage, setStage] = useState(initial.stage ?? "");
+  const [origin, setOrigin] = useState(initial.origin ?? "");
+  const [radiusMiles, setRadiusMiles] = useState(initial.radiusMiles);
   const [starting, setStarting] = useState(false);
   const [failed, setFailed] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -187,18 +246,18 @@ export function CustomProfileStart({
     heading.current?.focus();
   }, []);
   async function search() {
-    if (
-      !onSearch ||
-      starting ||
-      busy ||
-      !oncologyConditions.includes(condition) ||
-      !originOptions.includes(origin)
-    )
+    if (!onSearch || starting || busy || !oncologyConditions.includes(condition) || !publicOrigin(origin))
       return;
     setStarting(true);
     setFailed(false);
     try {
-      await onSearch({ condition, ageYears: Number(age), origin, stage });
+      await onSearch({
+        condition,
+        ageYears: Number(age),
+        origin,
+        stage,
+        ...(radiusMiles ? { radiusMiles } : {}),
+      });
     } catch {
       setFailed(true);
     } finally {
@@ -221,18 +280,21 @@ export function CustomProfileStart({
         Who are we searching for?
       </h1>
       <p>
-        Choose a cancer type and a starting city for a sample patient. Use a fictional age and leave personal
-        details out.
+        Choose a cancer type and a starting city or ZIP for a sample patient. Use a fictional age and leave
+        personal details out.
       </p>
       <CancerType value={condition} onChange={setCondition} />
       <div className="tb-grid">
         <Age value={age} onChange={setAge} />
         <Stage value={stage} onChange={setStage} />
       </div>
-      <Origin value={origin} onChange={setOrigin} />
+      <div className="tb-grid">
+        <Origin value={origin} onChange={setOrigin} />
+        <Radius miles={radiusMiles} onChange={setRadiusMiles} />
+      </div>
       <div className="tb-fine tb-inline">
         <Icon name="map" />
-        Search starts nationwide. You can narrow the area later.
+        Distances are straight-line estimates from the center of the area.
       </div>
       {!onSearch && <p role="status">Custom search is unavailable in this session.</p>}
       {failed && <p role="alert">We couldn't open this profile. Check the selections and try again.</p>}
@@ -243,7 +305,7 @@ export function CustomProfileStart({
         <button
           className="tb-primary"
           type="submit"
-          disabled={busy || starting || !onSearch || !condition || !age || !origin}
+          disabled={busy || starting || !onSearch || !condition || !age || !publicOrigin(origin)}
         >
           Search for trials <Icon name="arrow" />
         </button>
