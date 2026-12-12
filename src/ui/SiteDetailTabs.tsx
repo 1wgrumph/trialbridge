@@ -2,8 +2,9 @@
 
 import { useId, useState, type KeyboardEvent } from "react";
 
+import { discussionQuestion } from "../navigator/skills/patient-onboarding/discussion.ts";
 import { SourceText, sourcePreview, plainSource } from "./SourceText.tsx";
-import { StudyPurpose } from "./StudyPurpose.tsx";
+import { CopyQuestion, StudyPurpose } from "./StudyPurpose.tsx";
 import { Icon } from "./Artwork.tsx";
 import { amount, Citation, duration, money, place, readable } from "./common.tsx";
 import type {
@@ -148,7 +149,7 @@ function StayOptions({
     </section>
   );
 }
-export function Criteria({ findings }: { findings?: ClinicalFinding[] }) {
+export function Criteria({ findings, discussion }: { findings?: ClinicalFinding[]; discussion?: string }) {
   const groups = new Map<string, ClinicalFinding[]>();
   for (const finding of findings ?? []) {
     const key = JSON.stringify([
@@ -189,7 +190,13 @@ export function Criteria({ findings }: { findings?: ClinicalFinding[] }) {
           return (
             <article key={key} className="tb-entry">
               <span className="tb-tag">{readable(cited ? finding.state : "needs_review")}</span>
-              <h3>{cited ? finding.explanation : "A source is needed for this comparison."}</h3>
+              <h3>
+                {!cited
+                  ? "A source is needed for this comparison."
+                  : finding.explanation.startsWith("This criterion needs review")
+                    ? "Items for the study team"
+                    : finding.explanation}
+              </h3>
               <small>
                 {finding.factRef ? "Compared with your profile" : "Profile information is missing"}
               </small>
@@ -203,10 +210,13 @@ export function Criteria({ findings }: { findings?: ClinicalFinding[] }) {
                   sources
                 ))}
               {(finding.question || !cited) && (
-                <div className="tb-note">
-                  <Icon name="chat" />
-                  {finding.question || "Which records does the study team need to review?"}
-                </div>
+                <CopyQuestion
+                  text={
+                    discussion && finding.question?.includes("review this criterion")
+                      ? discussion
+                      : finding.question || "Which records does the study team need to review?"
+                  }
+                />
               )}
             </article>
           );
@@ -505,26 +515,28 @@ export function SiteDetailTabs({
         ))}
       </div>
       <div id={panelId} tabIndex={-1} role="tabpanel" aria-labelledby={panelId + "-" + tab}>
+        {tab <= 1 && (
+          <div className="tb-note tb-doctor">
+            <div>
+              <h3 tabIndex={-1} data-focus="tb-doctor">
+                Email your doctor
+              </h3>
+              <p>Prepare a draft for your oncologist. You can edit and copy it in your inbox.</p>
+              <small>Demo only. Nothing is sent or booked.</small>
+            </div>
+            <button
+              type="button"
+              className="tb-primary"
+              disabled={state.busy || drafting}
+              onClick={() => draft("oncologist", site.id)}
+            >
+              {proposalLabels.oncologist}
+            </button>
+          </div>
+        )}
         {tab === 0 && (
           <>
             <StudyPurpose site={site} state={state} />
-            <div className="tb-note tb-doctor">
-              <div>
-                <h3 tabIndex={-1} data-focus="tb-doctor">
-                  Email your doctor
-                </h3>
-                <p>Prepare a draft for your oncologist. You can edit and copy it in your inbox.</p>
-                <small>Demo only. Nothing is sent or booked.</small>
-              </div>
-              <button
-                type="button"
-                className="tb-primary"
-                disabled={state.busy || drafting}
-                onClick={() => draft("oncologist", site.id)}
-              >
-                {proposalLabels.oncologist}
-              </button>
-            </div>
             <div className="tb-grid">
               <div>
                 <h3>Study information</h3>
@@ -566,7 +578,10 @@ export function SiteDetailTabs({
                 Answer a study question <Icon name="arrow" />
               </button>
             )}
-            <Criteria findings={state.findingsBySite[site.id]} />
+            <Criteria
+              findings={state.findingsBySite[site.id]}
+              discussion={discussionQuestion(state.profile, site.title)}
+            />
           </>
         )}
         {tab === 2 && <Benefits summary={state.benefitsBySite[site.id]} quote={quote} />}

@@ -93,7 +93,7 @@ export function Journey(props: TrialBridgeAppProps) {
         ? '[data-focus="tb-inbox"]'
         : results
           ? '[data-focus="tb-results"]'
-          : '[data-focus="tb-navigator"]',
+          : '[data-focus="tb-selected"]',
     );
     if (target) {
       target.focus({ preventScroll: true });
@@ -337,7 +337,9 @@ export function Journey(props: TrialBridgeAppProps) {
                 />
                 {checking && selected ? (
                   <section className="tb-card tb-detail" aria-label="Selected site">
-                    <h2>{selected.facility}</h2>
+                    <h2 data-focus="tb-selected" tabIndex={-1}>
+                      {selected.facility}
+                    </h2>
                     <StudyPurpose site={selected} state={state} />
                   </section>
                 ) : (

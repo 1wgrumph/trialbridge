@@ -49,25 +49,8 @@ function DoctorCopy({ original }: { original: string }) {
   }
   return (
     <section className="tb-doctor-copy">
-      <h3>Email your doctor</h3>
-      <p>Only the original above goes through review. Changes here stay on this device.</p>
-      <label>
-        Example contact (optional)
-        <select
-          value={contact}
-          onChange={(event) => {
-            const next = event.target.value;
-            const body = contact ? text.replace(contact, "").trimEnd() : text;
-            setText(next ? body + "\n\n" + next : body);
-            setContact(next);
-            setMessage("");
-          }}
-        >
-          <option value="">Leave out contact details</option>
-          <option value={callback}>Sample callback number</option>
-          <option value={email}>Sample email address</option>
-        </select>
-      </label>
+      <h3>Doctor draft</h3>
+      <p>Edit this copy on your device. Nothing will be sent.</p>
       <label>
         Editable copy
         <textarea
@@ -80,8 +63,28 @@ function DoctorCopy({ original }: { original: string }) {
           }}
         />
       </label>
+      <details>
+        <summary>Add an example contact</summary>{" "}
+        <label>
+          Example contact (optional)
+          <select
+            value={contact}
+            onChange={(event) => {
+              const next = event.target.value;
+              const body = contact ? text.replace(contact, "").trimEnd() : text;
+              setText(next ? body + "\n\n" + next : body);
+              setContact(next);
+              setMessage("");
+            }}
+          >
+            <option value="">Leave out contact details</option>
+            <option value={callback}>Sample callback number</option>
+            <option value={email}>Sample email address</option>
+          </select>
+        </label>
+      </details>
       <div className="tb-inline">
-        <button type="button" onClick={copy} disabled={!text.trim()}>
+        <button type="button" className="tb-primary" onClick={copy} disabled={!text.trim()}>
           Copy draft
         </button>
         <span role="status">{message}</span>
@@ -138,6 +141,13 @@ function Review({ proposal, actions, state }: TrialBridgeAppProps & { proposal: 
       setDecision("");
     }
   }
+  if (proposal.kind === "oncologist") {
+    return canDecide ? (
+      <DoctorCopy key={proposal.digest} original={proposal.payloadPreview} />
+    ) : (
+      <p>Return to the study to prepare a new doctor draft.</p>
+    );
+  }
   return (
     <article className="tb-entry">
       <div className="tb-between">
@@ -146,9 +156,7 @@ function Review({ proposal, actions, state }: TrialBridgeAppProps & { proposal: 
       </div>
       <p>{proposal.reason ?? readable(proposal.kind) + " request"}</p>
       <div className="tb-payload">{proposal.payloadPreview}</div>
-      {proposal.kind === "oncologist" && canDecide && (
-        <DoctorCopy key={proposal.digest} original={proposal.payloadPreview} />
-      )}
+
       <dl className="tb-costs">
         <div>
           <dt>Details shared</dt>
@@ -300,10 +308,17 @@ export function ApprovalInboxTimeline(props: TrialBridgeAppProps) {
       <section aria-label="Case timeline" className="tb-card">
         <h2>Case timeline</h2>
         <Items
-          values={state.unresolved?.map((reason) => {
-            const proposal = state.proposals.find((item) => reason.startsWith(item.id + ": "));
-            return proposal ? `${proposal.recipient} · ${reason.slice(proposal.id.length + 2)}` : reason;
-          })}
+          values={state.unresolved
+            ?.filter(
+              (reason) =>
+                !state.proposals.some(
+                  (proposal) => proposal.kind === "oncologist" && reason.startsWith(proposal.id + ": "),
+                ),
+            )
+            .map((reason) => {
+              const proposal = state.proposals.find((item) => reason.startsWith(item.id + ": "));
+              return proposal ? `${proposal.recipient} · ${reason.slice(proposal.id.length + 2)}` : reason;
+            })}
         />
         <ol className="tb-list">
           {state.timeline.map((event) => (

@@ -261,9 +261,10 @@ export function SiteExplorer({
                         if (node) refs.current.set(site.id, node);
                         else refs.current.delete(site.id);
                       }}
-                      disabled={state.busy}
+                      aria-disabled={state.busy}
                       aria-pressed={selected}
                       onClick={() => {
+                        if (state.busy) return;
                         actions.onSelectSite(site.id);
                         onInspect?.(site.id);
                       }}

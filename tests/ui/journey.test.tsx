@@ -112,6 +112,9 @@ describe("controlled patient journey", () => {
     const state = createAustinDemoViewState();
     const site = state.sites[0];
     state.selectedSiteId = site.id;
+    state.profile.stage = "Stage III";
+    state.profile.condition = "Melanoma";
+    site.title = "A trial for metastatic melanoma";
     site.briefSummary = "The team compares two visit schedules.";
     site.interventions = ["Sample intervention"];
     site.minimumAge = "72 Months";
@@ -131,7 +134,7 @@ describe("controlled patient journey", () => {
       {
         id: "request",
         kind: "oncologist",
-        recipient: "My doctor",
+        recipient: "Local care team simulator",
         disclosures: [],
         status: "review",
         mode: "simulated",
@@ -148,13 +151,24 @@ describe("controlled patient journey", () => {
       site.minimumAge,
       site.maximumAge,
       "Why it came up",
+      "Stage III melanoma given my treatment history?",
+      "Copy question",
       "When was your scan?",
       "Email your doctor",
       "Editable copy",
       "Copy draft",
     ])
       expect(page).toContain(item);
-    expect(page.split(state.proposals[0].payloadPreview)).toHaveLength(3);
+    expect(page.split(state.proposals[0].payloadPreview)).toHaveLength(2);
+    expect(page).toContain("Doctor draft");
+    for (const hidden of [
+      "Local care team simulator",
+      "Attachments",
+      "Details shared",
+      "Review before confirming",
+      "Expires",
+    ])
+      expect(page).not.toContain(hidden);
     expect(page).not.toContain("mailto:");
   });
   it("labels the local search using the active starting city", () => {

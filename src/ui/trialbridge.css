@@ -36,8 +36,7 @@ body:has(.tb) {
   width: min(1180px, 91%);
   margin-inline: auto;
 }
-.tb :focus-visible,
-.tb [tabindex="-1"]:focus {
+.tb :focus-visible {
   outline: 3px solid #b14a18;
   outline-offset: 4px;
 }
@@ -781,10 +780,9 @@ body:has(.tb-chat[open]) {
 .tb [data-focus] {
   scroll-margin-top: 185px;
 }
-.tb [data-focus]:focus {
+.tb [data-focus]:focus-visible {
   outline-offset: 2px;
   outline-width: 2px;
-  width: fit-content;
 }
 .tb .tb-welcome .tb-full-profile {
   margin-top: 10px;
@@ -1300,4 +1298,33 @@ body:has(.tb-chat[open]) {
 .tb .tb-source blockquote {
   max-height: 15rem;
   overflow: auto;
+}
+
+.tb .tb-question p {
+  margin: 0;
+}
+.tb .tb-question small {
+  margin-left: 10px;
+}
+.tb .tb-note.tb-doctor {
+  margin: 8px 0 14px;
+  padding: 12px 16px;
+}
+.tb .tb-note.tb-doctor h3 {
+  margin-top: 0;
+}
+.tb .tb-conversation:has(.tb-current-site) {
+  margin-block: 12px;
+}
+.tb .tb-conversation:has(.tb-current-site) h1 {
+  font-size: 1.85rem;
+}
+.tb .tb-conversation:has(.tb-current-site) .tb-profile-line {
+  margin-block: 0;
+}
+.tb .tb-conversation:has(.tb-current-site) .tb-current-site {
+  margin: 0 0 8px;
+}
+.tb .tb-title[aria-disabled="true"] {
+  cursor: wait;
 }

@@ -1,6 +1,36 @@
+import { useState } from "react";
+import { discussionQuestion } from "../navigator/skills/patient-onboarding/discussion.ts";
+import { Icon } from "./Artwork.tsx";
 import { SourceText } from "./SourceText.tsx";
 import { Citation, readable } from "./common.tsx";
 import type { SiteCandidate, TrialBridgeViewState } from "./types.ts";
+
+export function CopyQuestion({ text }: { text: string }) {
+  const [message, setMessage] = useState("");
+  return (
+    <div className="tb-note tb-question">
+      <Icon name="chat" />
+      <div>
+        <p>{text}</p>
+        <button
+          type="button"
+          className="tb-link"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(text);
+              setMessage("Question copied.");
+            } catch {
+              setMessage("Select the question above and use Copy on your device.");
+            }
+          }}
+        >
+          Copy question
+        </button>
+        <small role="status">{message}</small>
+      </div>
+    </div>
+  );
+}
 
 export function StudyPurpose({ site, state }: { site: SiteCandidate; state: TrialBridgeViewState }) {
   const findings = (state.findingsBySite[site.id] ?? []).filter(
@@ -8,7 +38,14 @@ export function StudyPurpose({ site, state }: { site: SiteCandidate; state: Tria
   );
   const concern = findings.find((f) => f.state === "possible_conflict");
   const support = findings.find((f) => f.state === "supports");
-  const question = findings.find((f) => f.state !== "supports" && f.question);
+  const discussion = discussionQuestion(state.profile, site.title);
+  const question = findings.find(
+    (f) =>
+      f.state !== "supports" &&
+      f.question &&
+      f.question !== discussion &&
+      !f.question.includes("review this criterion"),
+  );
   const relevant = new Set([concern, support, question]);
   return (
     <div className="tb-grid">
@@ -35,6 +72,7 @@ export function StudyPurpose({ site, state }: { site: SiteCandidate; state: Tria
       </section>
       <section>
         <h3>Why it came up</h3>
+        <CopyQuestion text={discussion} />
         <p>
           This site appeared in the search for {state.profile.condition}. The study team needs to confirm who
           can join.
@@ -65,7 +103,6 @@ export function StudyPurpose({ site, state }: { site: SiteCandidate; state: Tria
               </div>
             ),
         )}
-        {!question && <p>Ask which stages and past treatments the study allows.</p>}
       </section>
     </div>
   );
