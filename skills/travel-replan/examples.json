@@ -1,0 +1,191 @@
+[
+  {
+    "id": "houston-2027-01-11",
+    "input": {
+      "scenario": {
+        "id": "scn-houston",
+        "parentVersion": 1,
+        "version": 1,
+        "patch": null,
+        "budget": {
+          "startDate": "2027-01-01",
+          "endDate": "2027-01-31",
+          "amountCents": 60000,
+          "currency": "USD"
+        },
+        "visits": [
+          {
+            "id": "visit-houston-1",
+            "siteId": "site-houston",
+            "date": "2027-01-11",
+            "zone": "America/Chicago",
+            "source": "fixture:austin-rehearsal",
+            "confirmed": false,
+            "requiredAttendees": [
+              "patient",
+              "caregiver"
+            ]
+          }
+        ]
+      },
+      "quotes": [
+        {
+          "provider": "fixture",
+          "mode": "snapshot",
+          "visitId": "visit-houston-1",
+          "lines": [
+            {
+              "id": "line-travel",
+              "label": "Travel Austin to Houston",
+              "visitId": "visit-houston-1",
+              "quantity": 1,
+              "unitCents": 12000,
+              "basis": "per_visit",
+              "kind": "cost"
+            },
+            {
+              "id": "line-hotel",
+              "label": "Hotel",
+              "visitId": "visit-houston-1",
+              "quantity": 2,
+              "unitCents": 12000,
+              "basis": "per_visit",
+              "kind": "cost"
+            },
+            {
+              "id": "line-meals",
+              "label": "Meals",
+              "visitId": "visit-houston-1",
+              "quantity": 1,
+              "unitCents": 10000,
+              "basis": "per_visit",
+              "kind": "cost"
+            },
+            {
+              "id": "line-parking",
+              "label": "Parking",
+              "visitId": "visit-houston-1",
+              "quantity": 1,
+              "unitCents": 3000,
+              "basis": "per_period",
+              "kind": "cost"
+            }
+          ],
+          "cancellationTerms": null,
+          "expiresAt": null,
+          "assistanceStatus": "unknown",
+          "missingItems": []
+        }
+      ]
+    },
+    "expected": {
+      "upfrontCents": 49000,
+      "pendingAidCents": 0,
+      "budgetStatus": "within",
+      "discountCents": 0,
+      "reimbursementCents": 0,
+      "completeness": "complete",
+      "missingItems": [],
+      "remainingConstraints": []
+    }
+  },
+  {
+    "id": "houston-2027-01-14",
+    "input": {
+      "scenario": {
+        "id": "scn-houston",
+        "parentVersion": 1,
+        "version": 1,
+        "patch": null,
+        "budget": {
+          "startDate": "2027-01-01",
+          "endDate": "2027-01-31",
+          "amountCents": 40000,
+          "currency": "USD"
+        },
+        "visits": [
+          {
+            "id": "visit-houston-1",
+            "siteId": "site-houston",
+            "date": "2027-01-14",
+            "zone": "America/Chicago",
+            "source": "fixture:austin-rehearsal",
+            "confirmed": false,
+            "requiredAttendees": [
+              "patient",
+              "caregiver"
+            ]
+          }
+        ]
+      },
+      "quotes": [
+        {
+          "provider": "fixture",
+          "mode": "snapshot",
+          "visitId": "visit-houston-1",
+          "lines": [
+            {
+              "id": "line-travel",
+              "label": "Travel Austin to Houston",
+              "visitId": "visit-houston-1",
+              "quantity": 1,
+              "unitCents": 12000,
+              "basis": "per_visit",
+              "kind": "cost"
+            },
+            {
+              "id": "line-hotel",
+              "label": "Hotel",
+              "visitId": "visit-houston-1",
+              "quantity": 2,
+              "unitCents": 10500,
+              "basis": "per_visit",
+              "kind": "cost"
+            },
+            {
+              "id": "line-meals",
+              "label": "Meals",
+              "visitId": "visit-houston-1",
+              "quantity": 1,
+              "unitCents": 5000,
+              "basis": "per_visit",
+              "kind": "cost"
+            },
+            {
+              "id": "line-parking",
+              "label": "Parking",
+              "visitId": "visit-houston-1",
+              "quantity": 1,
+              "unitCents": 3000,
+              "basis": "per_period",
+              "kind": "cost"
+            },
+            {
+              "id": "line-grant",
+              "label": "Travel grant (pending)",
+              "visitId": "visit-houston-1",
+              "quantity": 1,
+              "unitCents": 10000,
+              "basis": "per_visit",
+              "kind": "pending_aid"
+            }
+          ],
+          "cancellationTerms": null,
+          "expiresAt": null,
+          "assistanceStatus": "pending",
+          "missingItems": []
+        }
+      ]
+    },
+    "expected": {
+      "upfrontCents": 41000,
+      "pendingAidCents": 10000,
+      "budgetStatus": "over",
+      "discountCents": 0,
+      "reimbursementCents": 0,
+      "completeness": "complete",
+      "missingItems": [],
+      "remainingConstraints": []
+    }
+  }
+]

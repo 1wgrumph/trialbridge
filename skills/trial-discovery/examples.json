@@ -1,0 +1,15 @@
+[
+  {
+    "id": "partial-registry-page",
+    "input": { "condition": "Triple Negative Breast Cancer", "region": "us" },
+    "expected": {
+      "status": "ok", "mode": "snapshot", "studies": [], "sites": [], "evidence": [],
+      "retrievedAt": "2026-01-12T12:00:00.000Z", "partial": true, "nextCursor": null
+    }
+  },
+  {
+    "id": "registry-unavailable",
+    "input": { "condition": "Triple Negative Breast Cancer", "region": "texas" },
+    "expected": { "status": "unavailable", "mode": "unavailable", "retryable": true }
+  }
+]
