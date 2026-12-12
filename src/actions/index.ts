@@ -1,11 +1,13 @@
 import { createHash, randomUUID } from "node:crypto";
+import { stayNights, type Stay } from "../app/api/assistance/index.ts";
 import {
   decisionRequestSchema, proposalRequestSchema,
   type ActionKind, type ActionState, type DecisionReceipt, type DecisionRequest,
   type Proposal, type ProposalRequest, type Timeline, type TimelineEvent,
 } from "../contracts/actions.ts";
 import type { SyntheticProfile } from "../contracts/case.ts";
-import { idSchema, utcSchema } from "../contracts/common.ts";
+import { centsSchema, idSchema, utcSchema } from "../contracts/common.ts";
+import type { Site } from "../contracts/research.ts";
 
 export { benefitSummary } from "./benefits.ts";
 
@@ -18,6 +20,9 @@ export interface ActionContext {
   scenarioVersion: number;
   now: string;
   profile: SyntheticProfile;
+  /** Current public site and sourced stay, resolved by the server. */
+  site?: Site;
+  stay?: Stay;
 }
 
 type OutboxEntry = {
@@ -33,6 +38,7 @@ type OutboxEntry = {
 type ProposalRecord = {
   caseId: string | undefined;
   proposal: Proposal;
+  boundSiteId?: string;
   replyQuestion?: string;
 };
 
@@ -135,6 +141,62 @@ function validContext(ctx: ActionContext) {
     (ctx.caseId === undefined || idSchema.safeParse(ctx.caseId).success) && utcSchema.safeParse(ctx.now).success;
 }
 
+type PreviewDetails = Pick<Proposal, "payload" | "disclosures" | "costCents" | "conditions">;
+
+function draftPreview(kind: ActionKind, ctx: ActionContext): PreviewDetails | null {
+  const draft = drafts[kind];
+  const disclosure = "This is a synthetic demo case.";
+  const preview: PreviewDetails = {
+    payload: { subject: draft.subject, body: `${disclosure} ${draft.body}` },
+    disclosures: ["synthetic"],
+    costCents: null,
+    conditions: ["Local simulation only.", "No attachments."],
+  };
+  const { site, stay } = ctx;
+  if (site && (kind === "coordinator" || kind === "oncologist")) {
+    const question = kind === "coordinator"
+      ? `Is ${site.facility} screening for ${site.nctId}? What is the secure intake process, how often are visits, and which research costs does the sponsor pay?`
+      : `Could we review ${site.nctId} at ${site.facility} together and discuss whether a referral or records are needed?`;
+    preview.payload.body = `${disclosure} ${question}`;
+    preview.disclosures.push("public trial site", "public registry study ID");
+  }
+  if (kind !== "reservation" || !stay) return preview;
+
+  const { option, checkIn, checkOut } = stay;
+  const nights = stayNights(stay);
+  if (!site || stay.caseId !== ctx.caseId || stay.caseVersion !== ctx.caseVersion ||
+      stay.scenarioVersion !== ctx.scenarioVersion || stay.siteId !== site.id || option.siteId !== site.id ||
+      option.id !== stay.optionId || option.category !== "lodging" || !option.evidenceIds.length || nights === null) {
+    return null;
+  }
+
+  const price = option.priceCents === null ? null : centsSchema.safeParse(option.priceCents * nights);
+  preview.costCents = price?.success ? price.data : null;
+  preview.payload.body = [
+    disclosure,
+    `Simulate a lodging request for ${option.title} (${option.id}) at the ${site.facility} destination.`,
+    `Check-in: ${checkIn}. Checkout: ${checkOut}.`,
+    `Nightly price: ${option.priceCents === null ? "unknown" : `USD ${(option.priceCents / 100).toFixed(2)}`}.`,
+    `Estimated lodging total: ${preview.costCents === null ? "unknown" : `USD ${(preview.costCents / 100).toFixed(2)}`}.`,
+    `Cancellation: ${option.cancellationTerms ?? "unknown"}`,
+    `Availability for selected dates: unknown. Source availability note: ${option.availability ?? "unknown"}`,
+    `Accessibility: ${option.accessibility ?? "unknown"}`,
+    `Transit to site: ${option.travelMinutes === null ? "unknown" : `${option.travelMinutes} minutes`}.`,
+    `Caregiver stay: ${option.caregiver === null ? "unknown" : option.caregiver ? "allowed" : "unavailable"}.`,
+    `Source: ${option.source.url} (${option.source.mode}, retrieved ${option.source.retrievedAt}, evidence ${option.evidenceIds.join(", ")}).`,
+  ].join("\n");
+  preview.disclosures.push("public trial site", "selected lodging and dates", "sourced lodging terms and evidence");
+  preview.conditions.push("Price and terms come from the cited source. Confirm current terms and availability before travel.");
+  return preview;
+}
+
+function reviewedContextMatches(record: ProposalRecord, ctx: ActionContext) {
+  if (record.boundSiteId === undefined) return true;
+  if (record.boundSiteId !== ctx.site?.id) return false;
+  const { kind, payload, disclosures, costCents, conditions } = record.proposal;
+  return JSON.stringify(draftPreview(kind, ctx)) === JSON.stringify({ payload, disclosures, costCents, conditions });
+}
+
 export function createProposal(store: ActionStore, ctx: ActionContext, request: ProposalRequest): Proposal {
   const parsed = proposalRequestSchema.safeParse(request);
   if (!validContext(ctx) || !parsed.success || !parsed.data.recipient.trim()) {
@@ -143,6 +205,11 @@ export function createProposal(store: ActionStore, ctx: ActionContext, request: 
   if (!versionsMatch(ctx, parsed.data)) {
     throw new ProposalError(409, "Review the current case and scenario versions.");
   }
+  const { kind } = parsed.data;
+  const details = draftPreview(kind, ctx);
+  if (!details) throw new ProposalError(422, "Choose a sourced stay for the current destination and dates.");
+  const boundSiteId = kind === "coordinator" || kind === "oncologist" || (kind === "reservation" && ctx.stay)
+    ? ctx.site?.id : undefined;
 
   const sessions = stores.get(store)!.sessions;
   let session = sessions.get(ctx.session);
@@ -151,24 +218,22 @@ export function createProposal(store: ActionStore, ctx: ActionContext, request: 
     sessions.set(ctx.session, session);
   }
 
-  const { kind } = parsed.data;
-  const draft = drafts[kind];
   const preview = {
     ...parsed.data,
     id: randomUUID(),
-    disclosures: ["synthetic"],
-    payload: { subject: draft.subject, body: `This is a synthetic demo case. ${draft.body}` },
-    costCents: null,
-    conditions: ["Local simulation only.", "No attachments."],
+    disclosures: details.disclosures,
+    payload: details.payload,
+    costCents: details.costCents,
+    conditions: details.conditions,
     expiresAt: new Date(Date.parse(ctx.now) + reviewWindowMs).toISOString(),
     mode: "simulated",
   } as const satisfies Omit<Proposal, "digest" | "state">;
 
   const digest = createHash("sha256")
-    .update(JSON.stringify([ctx.session, ctx.caseId ?? null, preview]))
+    .update(JSON.stringify([ctx.session, ctx.caseId ?? null, preview, ...(boundSiteId ? [boundSiteId] : [])]))
     .digest("hex");
   const proposal: Proposal = { ...preview, digest, state: "review" };
-  session.proposals.set(proposal.id, { caseId: ctx.caseId, proposal });
+  session.proposals.set(proposal.id, { caseId: ctx.caseId, proposal, boundSiteId });
   recordEvent(session, ctx, proposal.id, "review", "Simulated proposal ready for review.");
   return structuredClone(proposal);
 }
@@ -205,6 +270,10 @@ export function decide(store: ActionStore, ctx: ActionContext, id: string, reque
   if (proposal.state !== "review") return { status: 409 };
   if (!versionsMatch(ctx, proposal)) {
     setState(session, ctx, proposal, "stale", "Case or scenario changed. Review a new proposal.");
+    return { status: 409 };
+  }
+  if (!reviewedContextMatches(record, ctx)) {
+    setState(session, ctx, proposal, "stale", "Destination or lodging details changed. Review a new proposal.");
     return { status: 409 };
   }
   if (expired(ctx, proposal)) {
@@ -244,8 +313,10 @@ export function decide(store: ActionStore, ctx: ActionContext, id: string, reque
   return { status: 200, receipt: { ...saved.receipt } };
 }
 
-function visibleState(proposal: Proposal, ctx: ActionContext): ActionState {
-  if (proposal.state === "review" && (!versionsMatch(ctx, proposal) || expired(ctx, proposal))) return "stale";
+function visibleState(record: ProposalRecord, ctx: ActionContext): ActionState {
+  const { proposal } = record;
+  if (proposal.state === "review" &&
+      (!versionsMatch(ctx, proposal) || expired(ctx, proposal) || !reviewedContextMatches(record, ctx))) return "stale";
   return proposal.state;
 }
 
@@ -253,7 +324,7 @@ export function getProposal(store: ActionStore, ctx: ActionContext, id: string):
   const session = stores.get(store)!.sessions.get(ctx.session);
   const record = ownedProposal(session, ctx, id);
   if (!record) return undefined;
-  return structuredClone({ ...record.proposal, state: visibleState(record.proposal, ctx) });
+  return structuredClone({ ...record.proposal, state: visibleState(record, ctx) });
 }
 
 export function getTimeline(store: ActionStore, ctx: ActionContext): Timeline {
@@ -265,7 +336,7 @@ export function getTimeline(store: ActionStore, ctx: ActionContext): Timeline {
   for (const record of session.proposals.values()) {
     if (record.caseId !== ctx.caseId) continue;
     const { proposal, replyQuestion } = record;
-    const state = visibleState(proposal, ctx);
+    const state = visibleState(record, ctx);
     if (state === "review") unresolved.push(`${proposal.id}: Review the simulated proposal.`);
     if (state === "uncertain") unresolved.push(`${proposal.id}: Reconcile the existing receipt.`);
     if (replyQuestion) unresolved.push(`${proposal.id}: ${replyQuestion}`);
