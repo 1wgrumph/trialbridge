@@ -1,5 +1,7 @@
 "use client";
 import { useState, useId } from "react";
+import { ConversationConsent, useAssistant, type Consent } from "./ConversationConsent.tsx";
+import { approved } from "./IntakeChat.tsx";
 import { Dictate } from "./Dictate.tsx";
 import { Icon } from "./Artwork.tsx";
 import { money, place } from "./common.tsx";
@@ -9,9 +11,12 @@ import {
   NavigatorQuestions,
   questionIntent,
 } from "./Navigator.tsx";
-import type { NavigatorTopic, SiteCandidate, TrialBridgeViewState } from "./types.ts";
+import type { CustomProfileInput, NavigatorTopic, SiteCandidate, TrialBridgeViewState } from "./types.ts";
 
 interface ComposerProps {
+  consent: Consent;
+  onSearch?(input: CustomProfileInput): Promise<void>;
+  onSection(name: "doctor" | "coverage"): void;
   state: TrialBridgeViewState;
   site?: SiteCandidate;
   conversation: NavigatorConversation;
@@ -51,6 +56,9 @@ function searchAnswer(text: string, state: TrialBridgeViewState) {
 }
 export function Composer({
   state,
+  consent,
+  onSearch,
+  onSection,
   site,
   conversation,
   checking,
@@ -61,11 +69,15 @@ export function Composer({
   onResults,
 }: ComposerProps) {
   const { profile } = state;
+  const assistant = useAssistant(consent);
+  const [proposal, setProposal] = useState<CustomProfileInput | null>(null);
+  const [answer, setAnswer] = useState("");
+  const [section, setSection] = useState<"doctor" | "coverage" | null>(null);
   const [text, setText] = useState("");
   const [clarify, setClarify] = useState(false);
   const [needsSite, setNeedsSite] = useState(false);
   const hint = useId();
-  const busy = conversation.pending || state.busy;
+  const busy = assistant.thinking || conversation.pending || state.busy;
   const activity = checking
     ? state.activityStage === "support"
       ? "Looking for support near this site"
@@ -81,21 +93,71 @@ export function Composer({
     setText("");
     void conversation.ask(topic);
   }
-  function submit() {
+  async function submit() {
+    if (busy || !text.trim()) return;
+    setProposal(null);
+    setAnswer("");
+    setSection(null);
+    setClarify(false);
+    setNeedsSite(false);
+    const prior = {
+      condition: profile.condition,
+      ageYears: profile.ageYears,
+      stage: profile.stage,
+      origin: profile.origin,
+      ...(state.geographyScope === "AUSTIN_RADIUS" ? { radiusMiles: state.radiusMiles } : {}),
+    };
+    const result = await assistant.ask(text, prior);
+    if (!result) return;
+    const local = questionIntent(text);
+    if (local === "preview" && site) {
+      onTrip(text);
+      return;
+    }
+    const next = approved(result.draft);
+    const changed =
+      next &&
+      (next.condition !== prior.condition ||
+        next.ageYears !== prior.ageYears ||
+        next.origin !== prior.origin ||
+        next.stage?.toLowerCase() !== prior.stage.toLowerCase() ||
+        next.radiusMiles !== prior.radiusMiles);
+    if (result.intent === "update" || (result.mode === "local" && changed)) {
+      if (next && changed) setProposal(next);
+      else setAnswer("Check the cancer type, age and starting location, then try again.");
+      return;
+    }
+    if (
+      result.intent === "nearest" ||
+      result.intent === "count" ||
+      /\b(?:closest|nearest|how many|total)\b/i.test(text)
+    ) {
+      setAnswer(
+        searchAnswer(
+          result.intent === "nearest" ? "nearest" : result.intent === "count" ? "count" : text,
+          state,
+        ),
+      );
+      return;
+    }
     if (!site) {
       setNeedsSite(true);
       return;
     }
-    const intent = questionIntent(text);
-    if (intent === "choose") {
-      setClarify(true);
+    if (
+      String(result.intent) === "coverage" ||
+      (result.mode === "local" && /\b(?:coverage|benefits)\b/i.test(text))
+    ) {
+      setSection("coverage");
       return;
     }
-    if (intent === "preview") {
-      onTrip(text);
+    if (result.intent === "doctor" || (result.mode === "local" && /\b(?:doctor|oncologist)\b/i.test(text))) {
+      setSection("doctor");
       return;
     }
-    ask(intent);
+    const intent = result.intent === "local" ? local : result.intent;
+    if (intent === "trial" || intent === "care" || intent === "travel") ask(intent);
+    else setClarify(true);
   }
   return (
     <section className="tb-conversation" aria-label="Trial navigator">
@@ -130,6 +192,54 @@ export function Composer({
           {searchAnswer(text, state)}
         </p>
       )}
+      {assistant.thinking && (
+        <p role="status" className="tb-active">
+          Thinking…
+        </p>
+      )}
+      {assistant.warning && <p role="alert">{assistant.warning}</p>}
+      {answer && (
+        <p role="status" className="tb-note">
+          {answer}
+        </p>
+      )}
+      {section && (
+        <button type="button" onClick={() => onSection(section)}>
+          {section === "doctor" ? "Email your doctor" : "View costs and coverage"}
+        </button>
+      )}
+      {proposal && (
+        <section className="tb-card">
+          <h2>Start a new search?</h2>
+          <p>
+            {proposal.condition} · {proposal.stage || "Stage unknown"} · Age {proposal.ageYears} ·{" "}
+            {proposal.origin} ·{" "}
+            {proposal.radiusMiles ? "Within " + proposal.radiusMiles + " miles" : "Nationwide"}
+          </p>
+          <p>This replaces the current journey. Past answers and drafts won’t carry over.</p>
+          <div className="tb-inline">
+            <button
+              type="button"
+              className="tb-primary"
+              disabled={!onSearch || busy}
+              onClick={async () => {
+                try {
+                  await onSearch?.(proposal);
+                  setText("");
+                  setProposal(null);
+                } catch {
+                  setAnswer("I couldn't open the new search. Please try again.");
+                }
+              }}
+            >
+              Confirm new search
+            </button>
+            <button type="button" onClick={() => setProposal(null)}>
+              Keep this journey
+            </button>
+          </div>
+        </section>
+      )}
       {site && !checking && <ConversationLog turns={conversation.turns} />}
       <form
         className="tb-composer"
@@ -141,6 +251,7 @@ export function Composer({
         <input
           maxLength={400}
           autoComplete="off"
+          readOnly={assistant.thinking}
           value={text}
           aria-label="Ask TrialBridge"
           aria-describedby={hint}
@@ -148,6 +259,10 @@ export function Composer({
             site ? "Ask about the study, care team or travel…" : "Which trial site is closest to me?"
           }
           onChange={(event) => {
+            assistant.clearWarning();
+            setAnswer("");
+            setProposal(null);
+            setSection(null);
             setText(event.target.value);
             setClarify(false);
             setNeedsSite(false);
@@ -179,6 +294,7 @@ export function Composer({
           </div>
         </div>
       </form>
+      <ConversationConsent consent={consent} disabled={busy} />
       {site && !checking && <NavigatorQuestions inline onAsk={ask} busy={busy} />}
       {((needsSite && !site) || site) && state.sites.length > 0 && (
         <button type="button" className="tb-link" onClick={onResults}>

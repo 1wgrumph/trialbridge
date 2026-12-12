@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState, useRef, useId } from "react";
 import { useNavigator } from "./Navigator.tsx";
 import { Icon } from "./Artwork.tsx";
+import { MyDetails } from "./MyDetails.tsx";
 import { Composer } from "./Composer.tsx";
 import { StudyPurpose } from "./StudyPurpose.tsx";
 import { SiteDetailTabs } from "./SiteDetailTabs.tsx";
@@ -44,6 +45,9 @@ export function Journey(props: TrialBridgeAppProps) {
   const navigator = useNavigator(props);
   const mainId = useId();
   const root = useRef<HTMLDivElement>(null);
+  const [allowChat, setAllowChat] = useState(false);
+  const consent = { enabled: allowChat, onChange: setAllowChat };
+  const [details, setDetails] = useState<"details" | "forget" | null>(null);
   const [home, setHome] = useState(false);
   const [tripMessage, setTripMessage] = useState("");
   const [searching, setSearching] = useState(false);
@@ -97,6 +101,8 @@ export function Journey(props: TrialBridgeAppProps) {
     }
   }, [focus, editing, selected?.id]);
   const resetViews = useCallback(() => {
+    setDetails(null);
+    setAllowChat(false);
     setHome(false);
     setTripMessage("");
     setPendingId(null);
@@ -179,6 +185,10 @@ export function Journey(props: TrialBridgeAppProps) {
                   <Icon name="inbox" />
                   Inbox
                 </button>
+                <button type="button" className="tb-link" onClick={() => setDetails("details")}>
+                  <Icon name="profile" />
+                  My details
+                </button>
                 <button
                   aria-label="Edit profile"
                   className="tb-link"
@@ -195,10 +205,7 @@ export function Journey(props: TrialBridgeAppProps) {
                   className="tb-link"
                   disabled={state.busy}
                   aria-label="Reset demo"
-                  onClick={async () => {
-                    await actions.onResetDemo();
-                    resetViews();
-                  }}
+                  onClick={() => setDetails("forget")}
                   type="button"
                 >
                   <Icon name="reset" />
@@ -238,6 +245,7 @@ export function Journey(props: TrialBridgeAppProps) {
           />
         ) : !caseId ? (
           <IntakeChat
+            consent={consent}
             busy={state.busy}
             onSearch={actions.onOpenCustomProfile ? startCustom : undefined}
             onExample={openExample}
@@ -253,19 +261,27 @@ export function Journey(props: TrialBridgeAppProps) {
               <button type="button" className="tb-primary" onClick={() => setHome(false)}>
                 Resume my journey <Icon name="arrow" />
               </button>
-              <button
-                type="button"
-                disabled={state.busy}
-                onClick={async () => {
-                  await actions.onResetDemo();
-                  resetViews();
-                }}
-              >
+              <button type="button" disabled={state.busy} onClick={() => setDetails("forget")}>
                 Reset demo
               </button>
             </div>
           </section>
         ) : null}
+        {caseId && details && (
+          <MyDetails
+            state={state}
+            forget={details === "forget"}
+            onClose={() => setDetails(null)}
+            onEdit={() => {
+              leaveGuide();
+              setDetails(null);
+              setEditing(true);
+            }}
+            onForget={async () => {
+              await actions.onResetDemo();
+            }}
+          />
+        )}
         {caseId && (
           <div hidden={home}>
             {guide ? (
@@ -282,6 +298,23 @@ export function Journey(props: TrialBridgeAppProps) {
             ) : (
               <>
                 <Composer
+                  key={caseId}
+                  consent={consent}
+                  onSearch={actions.onOpenCustomProfile ? startCustom : undefined}
+                  onSection={(name) => {
+                    root.current
+                      ?.querySelector<HTMLButtonElement>(
+                        name === "doctor" ? '[data-study-tab="0"]' : '[data-study-tab="2"]',
+                      )
+                      ?.click();
+                    requestAnimationFrame(() =>
+                      root.current
+                        ?.querySelector<HTMLElement>(
+                          name === "doctor" ? '[data-focus="tb-doctor"]' : '[data-focus="tb-coverage"]',
+                        )
+                        ?.focus(),
+                    );
+                  }}
                   state={state}
                   site={selected}
                   conversation={navigator}

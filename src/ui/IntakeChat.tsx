@@ -1,12 +1,13 @@
 "use client";
 import { useState, useRef } from "react";
-import { extractIntake, type IntakeDraft } from "../navigator/skills/patient-onboarding/conversation.ts";
+import type { IntakeDraft } from "../navigator/skills/patient-onboarding/conversation.ts";
 import {
   publicCondition,
   publicOrigin,
   publicStage,
 } from "../navigator/skills/patient-onboarding/conditions.ts";
 import { Radius } from "./ProfileSetup.tsx";
+import { ConversationConsent, useAssistant, type Consent } from "./ConversationConsent.tsx";
 import { Dictate } from "./Dictate.tsx";
 import { Icon } from "./Artwork.tsx";
 import type { CustomProfileInput } from "./types.ts";
@@ -19,7 +20,7 @@ function followUp(draft: IntakeDraft) {
   if (!draft.ageYears) return "How old is the person looking for a trial?";
   return "";
 }
-function approved(draft: IntakeDraft): CustomProfileInput | null {
+export function approved(draft: IntakeDraft): CustomProfileInput | null {
   const condition = publicCondition(draft.condition ?? "");
   const origin = publicOrigin(draft.origin ?? "");
   const stage = publicStage(draft.stage ?? "");
@@ -45,23 +46,27 @@ function approved(draft: IntakeDraft): CustomProfileInput | null {
 }
 
 interface Props {
+  consent: Consent;
   busy?: boolean;
   onSearch?(input: CustomProfileInput): Promise<void>;
   onExample(): void;
   onForm(draft: IntakeDraft): void;
 }
-export function IntakeChat({ busy, onSearch, onExample, onForm }: Props) {
+export function IntakeChat({ busy: working, consent, onSearch, onExample, onForm }: Props) {
+  const assistant = useAssistant(consent);
+  const busy = assistant.thinking || working;
   const [text, setText] = useState("");
   const [turns, setTurns] = useState<{ id: number; text: string; reply: string }[]>([]);
   const [draft, setDraft] = useState<IntakeDraft>({});
   const [error, setError] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
   const profile = approved(draft);
-  function submit(input: string, selected?: string) {
+  async function submit(input: string, selected?: string) {
     if (!input.trim() || busy) return;
     const next = selected
       ? { ...draft, condition: selected, ambiguous: false, suggestions: [] }
-      : extractIntake(input.trim(), draft);
+      : (await assistant.ask(input.trim(), draft))?.draft;
+    if (!next) return;
     setDraft(next);
     setTurns([...turns, { id: turns.length + 1, text: input.trim(), reply: followUp(next) }]);
     setText("");
@@ -123,6 +128,12 @@ export function IntakeChat({ busy, onSearch, onExample, onForm }: Props) {
         )}
         {error && <p role="alert">We couldn't start this search. Check the details and try again.</p>}
       </div>
+      {assistant.thinking && (
+        <p role="status" className="tb-active">
+          Thinking…
+        </p>
+      )}
+      {assistant.warning && <p role="alert">{assistant.warning}</p>}
       <form
         className="tb-composer"
         onSubmit={(event) => {
@@ -136,7 +147,11 @@ export function IntakeChat({ busy, onSearch, onExample, onForm }: Props) {
           maxLength={480}
           rows={2}
           value={text}
-          onChange={(event) => setText(event.target.value)}
+          readOnly={busy}
+          onChange={(event) => {
+            assistant.clearWarning();
+            setText(event.target.value);
+          }}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
               event.preventDefault();
@@ -152,7 +167,7 @@ export function IntakeChat({ busy, onSearch, onExample, onForm }: Props) {
           }
         />
         <div className="tb-between">
-          <small>Use fictional details only.</small>
+          <small>Type or dictate a question.</small>
           <div className="tb-inline">
             <Dictate
               key={turns.length}
@@ -168,6 +183,7 @@ export function IntakeChat({ busy, onSearch, onExample, onForm }: Props) {
           </div>
         </div>
       </form>
+      <ConversationConsent consent={consent} disabled={busy} />
       <div className="tb-between">
         <button type="button" className="tb-link" disabled={busy} onClick={() => onForm(draft)}>
           Enter details instead

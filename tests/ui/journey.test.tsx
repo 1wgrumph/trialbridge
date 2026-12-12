@@ -50,6 +50,9 @@ describe("controlled patient journey", () => {
     expect(page).toContain("What can I help you find?");
     expect(page).toContain("Enter details instead");
     expect(page).toContain("Dictate your question");
+    expect(page).toContain("Use Claude for this conversation");
+    expect(page).not.toContain('checked=""');
+    expect(render(createAustinDemoViewState())).toContain("My details");
     expect(page).not.toContain("Age in years");
     expect(page).not.toContain('value="' + state.profile.condition + '"');
     expect(page).not.toContain(state.sites[0].facility);

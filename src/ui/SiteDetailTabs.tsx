@@ -194,7 +194,9 @@ function Criteria({ findings }: { findings?: ClinicalFinding[] }) {
 function Benefits({ summary, quote }: { summary?: BenefitSummary; quote?: TravelQuote }) {
   return (
     <section>
-      <h2>Costs and coverage</h2>
+      <h2 tabIndex={-1} data-focus="tb-coverage">
+        Costs and coverage
+      </h2>
       <p>Simulated benefit check · {readable(summary?.overallState ?? "pending_verification")}</p>
       <small>
         {summary?.source ?? "Source unknown"} · {summary?.observedAt ?? "Date unknown"}
@@ -463,7 +465,9 @@ export function SiteDetailTabs({
             <StudyPurpose site={site} state={state} />
             <div className="tb-note tb-doctor">
               <div>
-                <h3>Email your doctor</h3>
+                <h3 tabIndex={-1} data-focus="tb-doctor">
+                  Email your doctor
+                </h3>
                 <p>Prepare a draft for your oncologist. You can edit and copy it in your inbox.</p>
                 <small>Demo only. Nothing is sent or booked.</small>
               </div>
