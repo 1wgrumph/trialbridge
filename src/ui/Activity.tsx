@@ -36,12 +36,14 @@ function Review({ proposal, actions, state }: TrialBridgeAppProps & { proposal: 
   const [error, setError] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [sourceOnly, setSourceOnly] = useState(false);
-  const review = state.review?.digest === proposal.digest ? state.review : undefined;
+  const [requested, setRequested] = useState(false);
+  const review = requested && state.review?.digest === proposal.digest ? state.review : undefined;
   const reviewed = review?.status === "reviewed";
   const unavailable = review?.status === "unavailable" || (!review && sourceOnly);
   const ready = reviewed || unavailable;
   async function requestReview() {
     if (reviewing || ready || review?.status === "loading") return;
+    setRequested(true);
     setReviewing(true);
     try {
       if (actions.onReview) await actions.onReview(proposal.id);
@@ -128,14 +130,16 @@ function Review({ proposal, actions, state }: TrialBridgeAppProps & { proposal: 
           <div aria-live="polite">
             {reviewed && (
               <div className="tb-review">
-                <h3>Opus evidence review</h3>
+                <h3>Navigator review</h3>
                 <strong>Supported by sources</strong>
                 <Items values={review.supported} fallback="No supporting facts returned." />
                 <strong>Conflicts</strong>
                 <Items values={review.conflicts} fallback="No conflicts reported." />
               </div>
             )}
-            {unavailable && <p>Opus review unavailable. These questions use the supplied sources only.</p>}
+            {unavailable && (
+              <p>Navigator review unavailable. These questions use the supplied sources only.</p>
+            )}
             {ready && (
               <>
                 <strong>Questions to confirm</strong>
@@ -185,6 +189,12 @@ function Review({ proposal, actions, state }: TrialBridgeAppProps & { proposal: 
 
 export function ApprovalInboxTimeline(props: TrialBridgeAppProps) {
   const { state } = props;
+  const context = JSON.stringify([
+    state.selectedSiteId,
+    state.selectedSiteId &&
+      state.travelBySite[state.selectedSiteId]?.visits?.map((v) => [v.id, v.date, v.zone]),
+    state.proposals.filter((p) => p.kind === "reservation").map((p) => [p.id, p.digest]),
+  ]);
   return (
     <div className="tb-activity">
       <section aria-label="Approval inbox" className="tb-card">
@@ -204,7 +214,7 @@ export function ApprovalInboxTimeline(props: TrialBridgeAppProps) {
                 {label} · {items.length}
               </h3>
               {items.map((item) => (
-                <Review {...props} proposal={item} key={item.id + item.digest} />
+                <Review {...props} proposal={item} key={context + item.id + item.digest} />
               ))}
               {!items.length && <p>No items</p>}
             </div>

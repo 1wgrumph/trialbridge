@@ -25,11 +25,12 @@ export function ProviderModeBar({ state, actions }: TrialBridgeAppProps) {
           <span>
             {providers[key]} · {readable(state.providerModes[key])}
           </span>
-          {(state.providerModes[key] === "unavailable" || state.providerModes[key] === "snapshot") && (
-            <button type="button" className="tb-link" onClick={() => actions.onRetryProvider(key)}>
-              Retry {providers[key]}
-            </button>
-          )}
+          {state.caseId &&
+            (state.providerModes[key] === "unavailable" || state.providerModes[key] === "snapshot") && (
+              <button type="button" className="tb-link" onClick={() => actions.onRetryProvider(key)}>
+                Retry {providers[key]}
+              </button>
+            )}
         </div>
       ))}
     </section>
@@ -77,14 +78,16 @@ export function Journey(props: TrialBridgeAppProps) {
       </a>
       <header className="tb-header">
         <div className="tb-wrap tb-between">
-          <div className="tb-brand">
-            <span>
-              <Icon name="bridge" size={30} />
-            </span>
-            TrialBridge
-          </div>
-          <div className="tb-inline">
+          <div className="tb-inline tb-identity">
+            <div className="tb-brand">
+              <span>
+                <Icon name="bridge" size={30} />
+              </span>
+              TrialBridge
+            </div>
             <span className="tb-demo">Synthetic demo</span>
+          </div>
+          <div className="tb-inline tb-controls">
             {caseId && (
               <>
                 <button
@@ -98,12 +101,18 @@ export function Journey(props: TrialBridgeAppProps) {
                   <Icon name="inbox" />
                   Inbox
                 </button>
-                <button className="tb-link" onClick={() => setEditing(true)} type="button">
+                <button
+                  aria-label="Edit profile"
+                  className="tb-link"
+                  onClick={() => setEditing(true)}
+                  type="button"
+                >
                   <Icon name="profile" />
-                  Edit profile
+                  <span>Edit profile</span>
                 </button>
                 <button
                   className="tb-link"
+                  aria-label="Reset demo"
                   onClick={async () => {
                     await actions.onResetDemo();
                     resetViews();
@@ -111,8 +120,19 @@ export function Journey(props: TrialBridgeAppProps) {
                   type="button"
                 >
                   <Icon name="reset" />
-                  Reset demo
+                  <span>Reset demo</span>
                 </button>
+                {!editing && (
+                  <button
+                    type="button"
+                    aria-label="Ask TrialBridge"
+                    className="tb-primary tb-ask"
+                    onClick={() => setChat("chat")}
+                  >
+                    <Icon name="chat" />
+                    <span>Ask TrialBridge</span>
+                  </button>
+                )}
               </>
             )}
           </div>
@@ -182,10 +202,6 @@ export function Journey(props: TrialBridgeAppProps) {
             />
             <ApprovalInboxTimeline {...props} />
             <SkillImprovementPanel {...props} />
-            <button type="button" className="tb-primary tb-ask" onClick={() => setChat("chat")}>
-              <Icon name="chat" />
-              Ask TrialBridge
-            </button>
             {chat && (
               <ScenarioChat
                 {...props}

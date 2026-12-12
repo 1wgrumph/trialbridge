@@ -64,27 +64,32 @@ function SiteMap({
           />
         </svg>
         {Array.from(grouped.values()).map((group) => {
-          const active = group.findIndex((site) => site.id === selected);
-          const next = group[(active + 1) % group.length];
           const point = group[0].coordinates;
           if (!point) return null;
-          return (
-            <button
-              type="button"
-              key={group[0].id}
-              className="tb-pin"
-              aria-pressed={active >= 0}
-              style={{
-                left: Math.min(94, Math.max(6, ((point.longitude + 126) * 100) / 62)) + "%",
-                top: Math.min(91, Math.max(9, ((51 - point.latitude) * 100) / 30.5)) + "%",
-              }}
-              aria-label={"Select " + next.facility + ", " + place(next)}
-              title={group.map(place).join(" · ")}
-              onClick={() => onSelect(next)}
-            >
-              {group.length > 1 ? group.length + "+" : sites.indexOf(next) + 1}
-            </button>
-          );
+          const active = group.findIndex((site) => site.id === selected);
+          const clustered = group.length > 3;
+          const visible = clustered ? [group[(active + 1) % group.length]] : group;
+          return visible.map((site, index) => {
+            const offset = (index - (visible.length - 1) / 2) * 38;
+            const x = Math.min(94, Math.max(6, ((point.longitude + 126) * 100) / 62));
+            return (
+              <button
+                type="button"
+                key={site.id}
+                className="tb-pin"
+                aria-pressed={clustered ? active >= 0 : site.id === selected}
+                style={{
+                  left: "calc(clamp(56px, " + x + "%, 100% - 56px) + " + offset + "px)",
+                  top: Math.min(91, Math.max(9, ((51 - point.latitude) * 100) / 30.5)) + "%",
+                }}
+                aria-label={"Select " + site.facility + ", " + place(site)}
+                title={clustered ? group.map(place).join(" · ") : place(site)}
+                onClick={() => onSelect(site)}
+              >
+                {clustered ? group.length + "+" : sites.indexOf(site) + 1}
+              </button>
+            );
+          });
         })}
       </div>
       <small>

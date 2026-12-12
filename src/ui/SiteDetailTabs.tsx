@@ -81,6 +81,82 @@ function Resources({ resources, site }: { resources?: SupportResource[]; site?: 
     </>
   );
 }
+function StayOptions({
+  site,
+  stays,
+  choice,
+  onSelect,
+}: {
+  site: SiteCandidate;
+  stays: SupportResource[];
+  choice?: SupportResource;
+  onSelect(id: string): void;
+}) {
+  return (
+    <section aria-label="Travel Concierge" className="tb-entry">
+      <div className="tb-eyebrow">
+        <Icon name="pin" />
+        Travel Concierge
+      </div>
+      <h2>Stays near {site.facility}</h2>
+      <p>Check dates and restrictions directly with each provider. Prices and availability can change.</p>
+      {!stays.length && (
+        <p>No lodging source is available for this site. Ask the coordinator about nearby options.</p>
+      )}
+      <div className="tb-columns">
+        {stays.map((stay) => (
+          <article className="tb-stay" key={stay.id}>
+            <span className="tb-tag">
+              {readable(stay.mode)} · {stay.transport?.toUpperCase() ?? "Tavily"}
+            </span>
+            <h3>{stay.title}</h3>
+            <p>{stay.claim}</p>
+            <dl className="tb-costs">
+              <div>
+                <dt>Listed cost</dt>
+                <dd>{money(stay.priceCents)}</dd>
+              </div>
+              <div>
+                <dt>Travel to site</dt>
+                <dd>{duration(stay.travelMinutes)}</dd>
+              </div>
+              <div>
+                <dt>Availability</dt>
+                <dd>{stay.availability ?? "Unknown"}</dd>
+              </div>
+              <div>
+                <dt>Caregiver</dt>
+                <dd>{stay.caregiver ?? "Unknown"}</dd>
+              </div>
+              <div>
+                <dt>Accessibility</dt>
+                <dd>{stay.accessibility ?? "Unknown"}</dd>
+              </div>
+              <div>
+                <dt>Cancellation</dt>
+                <dd>{stay.cancellationTerms ?? "Unknown"}</dd>
+              </div>
+            </dl>
+            <Items values={stay.restrictions} />
+            <blockquote>{stay.excerpt}</blockquote>
+            <Citation url={stay.url} label={stay.title} at={stay.retrievedAt} />
+            <small className="tb-block">
+              {[site.nctId, site.id, ...(stay.evidenceIds ?? [])].join(" · ")}
+            </small>
+            <button
+              type="button"
+              aria-pressed={choice?.id === stay.id}
+              onClick={() => onSelect(choice?.id === stay.id ? "" : (stay.id ?? ""))}
+            >
+              {choice?.id === stay.id ? "Remove stay" : "Choose stay"}
+              <span className="tb-sr"> · {stay.title}</span>
+            </button>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
 function Criteria({ findings }: { findings?: ClinicalFinding[] }) {
   return (
     <section aria-label="Clinical evidence">
@@ -286,11 +362,44 @@ export function SiteDetailTabs({
   const site = state.sites.find((item) => item.id === state.selectedSiteId);
   const panelId = useId();
   const [tab, setTab] = useState(0);
+  const [stay, setStay] = useState<{ id: string; context: string } | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState(false);
   const [drafting, setDrafting] = useState(false);
   const [error, setError] = useState(false);
   if (!site) return null;
   const quote = state.travelBySite[site.id];
   const prefs = state.profile.preferences;
+  const stays = (state.supportResourcesBySite[site.id] ?? []).filter(
+    (stay) =>
+      stay.id &&
+      stay.category === "lodging" &&
+      stay.siteId === site.id &&
+      !stay.stale &&
+      stay.mode !== "unavailable" &&
+      stay.excerpt.trim() &&
+      stay.retrievedAt &&
+      /^https:\/\//i.test(stay.url),
+  );
+  const context = JSON.stringify([
+    site.id,
+    quote?.visits?.map((v) => [v.id, v.date, v.zone]),
+    state.proposals.filter((p) => p.kind === "reservation").map((p) => [p.id, p.digest]),
+  ]);
+  const choice = stay?.context === context ? stays.find((item) => item.id === stay.id) : undefined;
+  async function search(siteId: string) {
+    if (searching || !actions.onFindLodging) return;
+    setStay(null);
+    setSearching(true);
+    setSearchError(false);
+    try {
+      await actions.onFindLodging(siteId);
+    } catch {
+      setSearchError(true);
+    } finally {
+      setSearching(false);
+    }
+  }
   function move(event: KeyboardEvent<HTMLButtonElement>) {
     const next: Record<string, number> = {
       ArrowRight: (tab + 1) % tabs.length,
@@ -308,7 +417,8 @@ export function SiteDetailTabs({
     setDrafting(true);
     setError(false);
     try {
-      await actions.onCreateProposal(kind, siteId);
+      if (kind === "reservation" && choice?.id) await actions.onCreateProposal(kind, siteId, choice.id);
+      else await actions.onCreateProposal(kind, siteId);
       onProposal?.();
     } catch {
       setError(true);
@@ -385,7 +495,23 @@ export function SiteDetailTabs({
         )}
         {tab === 1 && <Criteria findings={state.findingsBySite[site.id]} />}
         {tab === 2 && <Benefits summary={state.benefitsBySite[site.id]} quote={quote} />}
-        {tab === 3 && <Travel quote={quote} budget={prefs.budgetPerTripCents} />}
+        {tab === 3 && (
+          <>
+            {actions.onFindLodging && (
+              <button type="button" disabled={searching || state.busy} onClick={() => search(site.id)}>
+                {searching ? "Searching…" : "Find lodging"}
+              </button>
+            )}
+            {searchError && <p role="alert">Lodging search unavailable. Try again later.</p>}
+            <StayOptions
+              site={site}
+              stays={stays}
+              choice={choice}
+              onSelect={(id) => setStay({ id, context })}
+            />
+            <Travel quote={quote} budget={prefs.budgetPerTripCents} />
+          </>
+        )}
         {tab === 4 && (
           <>
             <h2>Visit schedule</h2>
@@ -400,20 +526,68 @@ export function SiteDetailTabs({
         )}
       </div>
       <div className="tb-actions">
-        <h3>Prepare a draft</h3>
-        <p>You review the full proposal before a simulation. Nothing is sent or booked.</p>
-        <div className="tb-inline">
-          {(Object.keys(proposalLabels) as ProposalKind[]).map((kind) => (
-            <button
-              type="button"
-              className={kind === "coordinator" ? "tb-primary" : ""}
-              disabled={state.busy || drafting}
-              key={kind}
-              onClick={() => draft(kind, site.id)}
-            >
-              {proposalLabels[kind]}
-            </button>
-          ))}
+        <div className="tb-grid">
+          <section aria-label="Care Coordinator">
+            <div className="tb-eyebrow">
+              <Icon name="chat" />
+              Care Coordinator
+            </div>
+            <h3>Ask about this study</h3>
+            <p>
+              Prepare separate questions for the site and your doctor. Review the full text and disclosures
+              before deciding.
+            </p>
+            <div className="tb-inline">
+              {(["coordinator", "oncologist", "insurer"] as const).map((kind) => (
+                <button
+                  type="button"
+                  className={kind === "coordinator" ? "tb-primary" : ""}
+                  disabled={state.busy || drafting}
+                  key={kind}
+                  onClick={() => draft(kind, site.id)}
+                >
+                  {proposalLabels[kind]}
+                </button>
+              ))}
+            </div>
+          </section>
+          <section aria-label="Booking Assistant">
+            <div className="tb-eyebrow">
+              <Icon name="map" />
+              Booking Assistant
+            </div>
+            <h3>{choice?.title ?? "Plan around your visits"}</h3>
+            {choice ? (
+              <p>
+                {quote?.visits?.map((v) => v.date + " · " + v.zone).join(", ") || "Dates unknown"}
+                <br />
+                Cancellation · {choice.cancellationTerms ?? "Unknown"}
+              </p>
+            ) : (
+              <p>Choose a stay with Travel Concierge or prepare a trip draft without lodging.</p>
+            )}
+            <p>Simulation only. Nothing is reserved or charged.</p>
+            <div className="tb-inline">
+              {tab !== 3 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTab(3);
+                    document.getElementById(panelId + "-3")?.focus();
+                  }}
+                >
+                  Travel Concierge
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={state.busy || drafting}
+                onClick={() => draft("reservation", site.id)}
+              >
+                {choice ? "Review simulated reservation" : proposalLabels.reservation}
+              </button>
+            </div>
+          </section>
         </div>
         {error && <p role="alert">Could not prepare this draft. Please try again.</p>}
       </div>

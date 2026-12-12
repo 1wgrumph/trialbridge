@@ -71,6 +71,14 @@ export interface ClinicalFinding {
   mode?: ProviderMode;
 }
 export interface SupportResource {
+  id?: string;
+  category?: string;
+  availability?: string;
+  priceCents?: number | null;
+  travelMinutes?: number | null;
+  caregiver?: string;
+  accessibility?: string;
+  cancellationTerms?: string;
   url: string;
   title: string;
   excerpt: string;
@@ -231,7 +239,8 @@ export interface TrialBridgeActions {
   onPreviewScenario(input: string | ScenarioPatchInput): Operation;
   onSaveScenario(): Operation;
   onUndoScenario(): Operation;
-  onCreateProposal(kind: ProposalKind, siteId: string): Operation;
+  onCreateProposal(kind: ProposalKind, siteId: string, stayId?: string): Operation;
+  onFindLodging?(siteId: string): Operation;
   onReview?(proposalId: string): Operation;
   onDecideProposal(proposalId: string, decision: "approve" | "decline"): Operation;
   onRetryProvider(provider: ProviderKey): Operation;

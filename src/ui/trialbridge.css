@@ -696,17 +696,22 @@ body:has(.tb) {
   border-bottom: 1px solid var(--border);
   padding: 10px;
 }
-.tb button.tb-ask {
-  position: fixed;
-  z-index: 3;
-  bottom: 20px;
-  right: 4.5%;
-  border-radius: 30px;
-  padding: 14px 22px;
-  box-shadow: 0 5px 20px #133f3840;
+.tb .tb-header:has(.tb-ask) {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: #faf9f4;
 }
-.tb:has(.tb-ask) footer {
-  padding-bottom: 90px;
+.tb .tb-controls:empty {
+  display: none;
+}
+.tb .tb-identity:only-child,
+.tb .tb-identity:has(+ .tb-controls:empty) {
+  width: 100%;
+  justify-content: space-between;
+}
+.tb :is(button, a, select, input, [tabindex], [data-focus]) {
+  scroll-margin-top: 110px;
 }
 .tb .tb-chat {
   position: fixed;
@@ -759,13 +764,73 @@ body:has(.tb-chat[open]) {
     font-size: 0.88rem;
     padding-inline: 7px;
   }
-  .tb button.tb-ask {
-    bottom: 12px;
-    right: 12px;
-    padding: 10px 15px;
+  .tb .tb-header .tb-identity,
+  .tb .tb-header .tb-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .tb .tb-header .tb-controls {
+    gap: 4px;
+  }
+  .tb .tb-header .tb-wrap {
+    padding-block: 10px;
+  }
+  .tb .tb-header .tb-controls button {
+    gap: 5px;
+    padding: 6px 3px;
+  }
+  .tb .tb-header .tb-controls button.tb-ask {
+    padding-inline: 10px;
+  }
+  .tb :is(button, a, select, input, [tabindex], [data-focus]) {
+    scroll-margin-top: 125px;
   }
   .tb :is(th, td) {
     font-size: 0.85rem;
     padding: 7px 4px;
   }
+}
+.tb .tb-stay {
+  border: 1px solid var(--border);
+  padding: 16px;
+  border-radius: 16px;
+}
+.tb .tb-stay button {
+  margin-top: 12px;
+}
+.tb .tb-stay:has([aria-pressed="true"]) {
+  background: var(--mint);
+  border-color: var(--teal);
+}
+.tb .tb-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 520px) {
+  .tb .tb-controls button:not(.tb-ask) svg {
+    display: none;
+  }
+  .tb .tb-controls button.tb-ask span {
+    display: none;
+  }
+  .tb .tb-controls button.tb-ask::after {
+    content: "Ask";
+  }
+}
+@media (max-height: 510px) {
+  .tb .tb-header:has(.tb-ask) {
+    position: static;
+  }
+}
+.tb [data-focus] {
+  scroll-margin-top: 185px;
+}
+.tb [data-focus]:focus {
+  outline-offset: 2px;
+  outline-width: 2px;
+  width: fit-content;
 }
