@@ -1,9 +1,18 @@
 import { z } from "zod";
 
+export const sonnetModel = "claude-sonnet-5-5";
+
 export interface ClaudeContext {
   fetch: typeof fetch;
   apiKey?: string;
   budget: { claudeCalls: number };
+  message?: {
+    effort: "high" | "medium";
+    repairBudget: { claudeCalls: number };
+    prepare(input: object): boolean;
+    isCurrent(): boolean;
+    accepted(value: unknown): void;
+  };
 }
 
 const message = z.object({
@@ -30,13 +39,18 @@ export async function structuredMessage<T>(
   schema: z.ZodType<T>,
   accept: (value: T) => boolean,
 ): Promise<T | undefined> {
-  if (!context.apiKey) return;
-  const outputFormat = { type: "json_schema", schema: format(schema) };
+  const options = context.message;
+  if (!context.apiKey && !options) return;
   const userContent = JSON.stringify(input);
-  if (userContent.includes(context.apiKey)) return;
+  if (context.apiKey && userContent.includes(context.apiKey)) return;
+  if (options?.prepare(input) === false || !context.apiKey) return;
+  const outputFormat = { type: "json_schema", schema: format(schema) };
 
-  for (let attempt = 0; attempt < 2 && context.budget.claudeCalls > 0; attempt++) {
-    context.budget.claudeCalls--;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const budget = attempt === 0 ? context.budget : options?.repairBudget ?? context.budget;
+    if (budget.claudeCalls <= 0 || options?.isCurrent() === false) return;
+    budget.claudeCalls--;
+    let canRepair = false;
     try {
       const response = await context.fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
@@ -48,22 +62,29 @@ export async function structuredMessage<T>(
           "content-type": "application/json",
         },
         body: JSON.stringify({
-          model: "claude-sonnet-5-5",
+          model: sonnetModel,
           max_tokens: 2400,
           system: attempt === 0 ? instructions :
             instructions + "\nThe prior response failed validation. Rebuild the answer from the supplied inputs and verify each reference.",
           messages: [{ role: "user", content: userContent }],
-          output_config: { format: outputFormat },
+          output_config: { format: outputFormat, ...(options && { effort: options.effort }) },
         }),
       });
       if (!response.ok) return;
-      const envelope = message.safeParse(await response.json());
+      canRepair = options === undefined;
+      const body = await response.json();
+      if (options && body?.stop_reason !== "end_turn") return;
+      canRepair = true;
+      const envelope = message.safeParse(body);
       if (!envelope.success) continue;
       const parsed = schema.safeParse(JSON.parse(envelope.data.content[0].text));
-      if (parsed.success && accept(parsed.data)) return parsed.data;
+      if (parsed.success && accept(parsed.data)) {
+        options?.accepted(parsed.data);
+        return parsed.data;
+      }
     } catch (error) {
       // Only malformed JSON is repairable. Transport failures can have spent a call.
-      if (!(error instanceof SyntaxError)) return;
+      if (!canRepair || !(error instanceof SyntaxError)) return;
     }
   }
 }
