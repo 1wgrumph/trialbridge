@@ -21,17 +21,20 @@ function nextStep(status: string) {
       return "Return to the site and prepare a fresh draft for review.";
     case "approved":
     case "executing":
-      return "Waiting for the simulator. No further decision is needed.";
+      return "Waiting for a reply. No further decision is needed.";
     case "confirmed":
-      return "Review the simulated response. A receipt does not confirm an appointment.";
+      return "Review the example reply. A receipt does not confirm an appointment.";
     case "declined":
       return "Declined. Nothing was sent.";
     default:
-      return "Review the exact details and decide whether to simulate this request.";
+      return "Check the details before approving this draft. Nothing will be sent.";
   }
 }
 function DoctorCopy({ original }: { original: string }) {
   const [text, setText] = useState(original);
+  const callback = "Example callback: (202) 555-0142";
+  const email = "Example email: patient@example.org";
+  const [contact, setContact] = useState("");
   const [message, setMessage] = useState("");
   const field = useRef<HTMLTextAreaElement>(null);
   async function copy() {
@@ -48,6 +51,23 @@ function DoctorCopy({ original }: { original: string }) {
     <section className="tb-doctor-copy">
       <h3>Email your doctor</h3>
       <p>Only the original above goes through review. Changes here stay on this device.</p>
+      <label>
+        Example contact (optional)
+        <select
+          value={contact}
+          onChange={(event) => {
+            const next = event.target.value;
+            const body = contact ? text.replace(contact, "").trimEnd() : text;
+            setText(next ? body + "\n\n" + next : body);
+            setContact(next);
+            setMessage("");
+          }}
+        >
+          <option value="">Leave out contact details</option>
+          <option value={callback}>Sample callback number</option>
+          <option value={email}>Sample email address</option>
+        </select>
+      </label>
       <label>
         Editable copy
         <textarea
@@ -122,9 +142,7 @@ function Review({ proposal, actions, state }: TrialBridgeAppProps & { proposal: 
     <article className="tb-entry">
       <div className="tb-between">
         <h3>{proposal.recipient}</h3>
-        <span className="tb-tag">
-          {readable(proposal.mode)} · {readable(status)}
-        </span>
+        <span className="tb-tag">{status === "review" ? "Draft" : readable(status)}</span>
       </div>
       <p>{proposal.reason ?? readable(proposal.kind) + " request"}</p>
       <div className="tb-payload">{proposal.payloadPreview}</div>
@@ -153,7 +171,7 @@ function Review({ proposal, actions, state }: TrialBridgeAppProps & { proposal: 
 
       {proposal.reply && (
         <>
-          <h3>Simulated reply</h3>
+          <h3>Example reply</h3>
           <p>{proposal.reply}</p>
         </>
       )}
@@ -260,9 +278,8 @@ export function ApprovalInboxTimeline(props: TrialBridgeAppProps) {
   return (
     <div className="tb-activity">
       <section aria-label="Approval inbox" className="tb-card">
-        <div className="tb-eyebrow">Simulated inbox</div>
         <h2 tabIndex={-1} data-focus="tb-inbox">
-          Approval inbox
+          Messages
         </h2>
         <p>Demo only. Nothing is sent or booked. If a draft changes, review it again.</p>
         {groups.map((label, index) => {
@@ -293,7 +310,7 @@ export function ApprovalInboxTimeline(props: TrialBridgeAppProps) {
             <TimelineEntry key={event.id} event={event} />
           ))}
         </ol>
-        {!state.timeline.length && <p>Decisions and simulated replies will appear here.</p>}
+        {!state.timeline.length && <p>Decisions and replies will appear here.</p>}
       </section>
     </div>
   );

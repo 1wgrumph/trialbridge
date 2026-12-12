@@ -120,7 +120,8 @@ export function SiteExplorer({
   function value(site: SiteCandidate) {
     const quote = travelBySite[site.id];
     if (sortBy === "distance") return site.distanceMiles;
-    if (sortBy === "estimated_cost") return quote?.upfrontCents;
+    if (sortBy === "estimated_cost")
+      return quote?.partial && !quote.upfrontCents ? null : quote?.upfrontCents;
     if (sortBy === "availability")
       return site.localStatus?.toUpperCase() === "RECRUITING" ? 0 : site.localStatus ? 1 : 2;
     return site.travelMinutes;
@@ -281,7 +282,9 @@ export function SiteExplorer({
                     <div className="tb-inline tb-measures">
                       {site.distanceMiles != null && <span>{site.distanceMiles} mi</span>}
                       {site.travelMinutes != null && <span>{duration(site.travelMinutes)} travel</span>}
-                      {travelBySite[site.id] && <span>Estimated cost · {amount(travelBySite[site.id])}</span>}
+                      {travelBySite[site.id] && amount(travelBySite[site.id]) !== "Price unknown" && (
+                        <span>Estimated cost · {amount(travelBySite[site.id])}</span>
+                      )}
                     </div>
                   )}
                   <div className="tb-between">

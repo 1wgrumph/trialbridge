@@ -1,3 +1,4 @@
+import { SourceText } from "./SourceText.tsx";
 import { Citation, readable } from "./common.tsx";
 import type { SiteCandidate, TrialBridgeViewState } from "./types.ts";
 
@@ -19,7 +20,7 @@ export function StudyPurpose({ site, state }: { site: SiteCandidate; state: Tria
           </p>
         )}
         {site.briefSummary?.trim() ? (
-          <p className="tb-summary">{site.briefSummary}</p>
+          <SourceText text={site.briefSummary} limit={440} />
         ) : (
           <p>The listing gives no summary. Ask the study team what they are comparing.</p>
         )}

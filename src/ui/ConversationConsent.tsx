@@ -45,7 +45,7 @@ export function useAssistant(consent: Consent) {
         setWarning("Please rephrase without names, contact information or personal identifiers.");
         return;
       }
-      if (String(result.intent) === "scope") {
+      if (result.intent === "scope") {
         setWarning(
           "I can help with trial searches, treatment history, care team questions, coverage and travel. Your oncologist can advise on treatment changes.",
         );

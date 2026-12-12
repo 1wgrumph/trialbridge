@@ -2,8 +2,10 @@ import type { SiteCandidate, TravelQuote } from "./types.ts";
 
 const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 export const money = (cents?: number | null) => (cents == null ? "Unknown" : dollars.format(cents / 100));
+export const estimate = (cents: number, partial?: boolean) =>
+  partial && !cents ? "Price unknown" : (partial ? "At least " : "") + money(cents);
 export const amount = (quote?: TravelQuote) =>
-  quote ? (quote.partial ? "At least " : "") + money(quote.upfrontCents) : "Unknown";
+  quote ? estimate(quote.upfrontCents, quote.partial) : "Unknown";
 export const place = (site: SiteCandidate) => [site.city, site.state].filter(Boolean).join(", ");
 export const readable = (value?: string | null) =>
   value

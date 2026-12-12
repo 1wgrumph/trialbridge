@@ -2,6 +2,7 @@
 
 import { useId, useState, type KeyboardEvent } from "react";
 
+import { SourceText, sourcePreview, plainSource } from "./SourceText.tsx";
 import { StudyPurpose } from "./StudyPurpose.tsx";
 import { Icon } from "./Artwork.tsx";
 import { amount, Citation, duration, money, place, readable } from "./common.tsx";
@@ -63,11 +64,13 @@ function Resources({ resources, site }: { resources?: SupportResource[]; site?: 
     <>
       {current.map((item) => (
         <article className="tb-entry" key={item.url + item.title}>
-          <h3>{item.title}</h3>
-          <p>{item.claim}</p>
-          <blockquote>{item.excerpt}</blockquote>
-          <Items values={item.restrictions} />
+          <h3>{sourcePreview(item.title, 110)}</h3>
           <Citation url={item.url} label={"Source · " + readable(item.mode)} at={item.retrievedAt} />
+          {item.claim && !plainSource(item.excerpt).includes(plainSource(item.claim)) && (
+            <p>{sourcePreview(item.claim)}</p>
+          )}
+          <SourceText text={item.excerpt} />
+          <Items values={item.restrictions?.map((value) => sourcePreview(value))} />
         </article>
       ))}
     </>
@@ -99,8 +102,8 @@ function StayOptions({
         {stays.map((stay) => (
           <article className="tb-stay" key={stay.id}>
             <span className="tb-tag">{readable(stay.mode)}</span>
-            <h3>{stay.title}</h3>
-            <p>{stay.claim}</p>
+            <h3>{sourcePreview(stay.title, 110)}</h3>
+            {stay.claim && <p>{sourcePreview(stay.claim)}</p>}
             <dl className="tb-costs">
               <div>
                 <dt>Listed cost</dt>
@@ -128,8 +131,8 @@ function StayOptions({
               </div>
             </dl>
             <Items values={stay.restrictions} />
-            <blockquote>{stay.excerpt}</blockquote>
-            <Citation url={stay.url} label={stay.title} at={stay.retrievedAt} />
+            <Citation url={stay.url} label="Lodging source" at={stay.retrievedAt} />
+            <SourceText text={stay.excerpt} />
 
             <button
               type="button"
@@ -145,34 +148,60 @@ function StayOptions({
     </section>
   );
 }
-function Criteria({ findings }: { findings?: ClinicalFinding[] }) {
+export function Criteria({ findings }: { findings?: ClinicalFinding[] }) {
+  const groups = new Map<string, ClinicalFinding[]>();
+  for (const finding of findings ?? []) {
+    const key = JSON.stringify([
+      finding.state,
+      finding.explanation,
+      finding.question,
+      Boolean(finding.factRef),
+      Boolean(finding.evidenceIds.length && finding.sourcePassage.trim()),
+    ]);
+    const group = groups.get(key) ?? [];
+    if (
+      !group.some(
+        (previous) =>
+          previous.sourcePassage === finding.sourcePassage && previous.sourceUrl === finding.sourceUrl,
+      )
+    )
+      group.push(finding);
+    groups.set(key, group);
+  }
   return (
     <section aria-label="Clinical evidence">
       <h2>What the study asks for</h2>
       <p>The trial team decides who can join. Take these questions to your care team.</p>
-      {findings?.length ? (
-        findings.map((finding) => {
+      {groups.size ? (
+        Array.from(groups, ([key, group]) => {
+          const finding = group[0];
           const cited = finding.evidenceIds.length > 0 && Boolean(finding.sourcePassage.trim());
+          const sources = group.map((item) => (
+            <div key={JSON.stringify([item.criterionId, item.sourcePassage, item.sourceUrl])}>
+              <SourceText text={item.sourcePassage} limit={300} />
+              <Citation
+                url={item.sourceUrl}
+                label={item.mode ? "Study criteria · " + readable(item.mode) : "Study criteria"}
+                at={item.retrievedAt}
+              />
+            </div>
+          ));
           return (
-            <article
-              key={JSON.stringify([finding.criterionId, finding.factRef, finding.evidenceIds])}
-              className="tb-entry"
-            >
+            <article key={key} className="tb-entry">
               <span className="tb-tag">{readable(cited ? finding.state : "needs_review")}</span>
               <h3>{cited ? finding.explanation : "A source is needed for this comparison."}</h3>
               <small>
-                {finding.factRef ? "Compared with the sample profile" : "Profile information is missing"}
+                {finding.factRef ? "Compared with your profile" : "Profile information is missing"}
               </small>
-              {cited && (
-                <>
-                  <blockquote>{finding.sourcePassage}</blockquote>
-                  <Citation
-                    url={finding.sourceUrl}
-                    label={finding.mode ? `Study criteria · ${readable(finding.mode)}` : "Study criteria"}
-                    at={finding.retrievedAt}
-                  />
-                </>
-              )}
+              {cited &&
+                (group.length > 1 ? (
+                  <details className="tb-source">
+                    <summary>Read {group.length} study criteria</summary>
+                    {sources}
+                  </details>
+                ) : (
+                  sources
+                ))}
               {(finding.question || !cited) && (
                 <div className="tb-note">
                   <Icon name="chat" />
@@ -192,12 +221,29 @@ function Criteria({ findings }: { findings?: ClinicalFinding[] }) {
 }
 
 function Benefits({ summary, quote }: { summary?: BenefitSummary; quote?: TravelQuote }) {
+  const [plan, setPlan] = useState("");
   return (
     <section>
       <h2 tabIndex={-1} data-focus="tb-coverage">
         Costs and coverage
       </h2>
-      <p>Simulated benefit check · {readable(summary?.overallState ?? "pending_verification")}</p>
+      <label>
+        Example plan (optional)
+        <select value={plan} onChange={(event) => setPlan(event.target.value)}>
+          <option value="">No plan selected</option>
+          <option value="network">Sample network plan</option>
+          <option value="referral">Sample referral plan</option>
+        </select>
+      </label>
+      {plan && (
+        <p>
+          {plan === "network"
+            ? "Ask whether this site is in your network."
+            : "Ask whether your doctor needs to send a referral."}{" "}
+          No insurer has been contacted.
+        </p>
+      )}
+      <p>Example coverage · {readable(summary?.overallState ?? "pending_verification")}</p>
       <small>
         {summary?.source ?? "Source unknown"} · {summary?.observedAt ?? "Date unknown"}
       </small>
@@ -267,9 +313,7 @@ function Travel({ quote, budget }: { quote?: TravelQuote; budget: number }) {
     <section aria-label="Practical fit">
       <div className="tb-between">
         <h2>Travel estimate</h2>
-        <span className="tb-tag">
-          {quote.provider ?? "Scenario"} · {readable(quote.mode ?? "simulated")}
-        </span>
+        <span className="tb-tag">{quote.mode === "live" ? "Live estimate" : "Example costs"}</span>
       </div>
       <div className="tb-grid">
         <div>
@@ -593,7 +637,7 @@ export function SiteDetailTabs({
             ) : (
               <p>Choose a stay with Travel Concierge or prepare a trip draft without lodging.</p>
             )}
-            <p>Demo only. Nothing is sent or booked.</p>
+            <p>No reservation will be made.</p>
             <div className="tb-inline">
               {tab !== 3 && (
                 <button
@@ -611,7 +655,7 @@ export function SiteDetailTabs({
                 disabled={state.busy || drafting}
                 onClick={() => draft("reservation", site.id)}
               >
-                {choice ? "Review simulated reservation" : proposalLabels.reservation}
+                {choice ? "Review reservation request" : proposalLabels.reservation}
               </button>
             </div>
           </section>

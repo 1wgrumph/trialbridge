@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { Criteria } from "../../src/ui/SiteDetailTabs.tsx";
 import { CustomProfileStart, ProfileSetup } from "../../src/ui/ProfileSetup.tsx";
 import {
   oncologyConditions,
@@ -234,6 +235,49 @@ describe("controlled patient journey", () => {
       "Review the simulated proposal.",
     ])
       expect(page).toContain(visible);
+  });
+  it("groups repeated guidance and keeps long excerpts behind the cited source", () => {
+    const page = renderToStaticMarkup(
+      <Criteria
+        findings={Array.from({ length: 12 }, (_, i) => ({
+          criterionId: String(i),
+          factRef: null,
+          state: "needs_review" as const,
+          explanation: "Check the study requirements.",
+          question: "What records are needed?",
+          sourcePassage: "Rule " + i,
+          evidenceIds: ["record"],
+        }))}
+      />,
+    );
+    expect(page.split("What records are needed?")).toHaveLength(2);
+    expect(page).toContain("Rule 11");
+    expect(page).toContain("12 study criteria");
+    const state = createAustinDemoViewState();
+    const site = state.sites[0];
+    state.selectedSiteId = site.id;
+    state.supportResourcesBySite[site.id] = [
+      {
+        url: "https://example.org/support",
+        title: "Service",
+        excerpt: "#### [Assistance](https://example.org) " + "Ask about transport. ".repeat(24),
+        retrievedAt: "2026-12-01",
+        mode: "live",
+      },
+    ];
+    state.travelBySite[site.id] = {
+      upfrontCents: 0,
+      partial: true,
+      pendingAidCents: 0,
+      accessibilityVerified: false,
+      budgetFit: "undetermined",
+    };
+    const listing = render(state);
+    expect(listing).toContain("Read the full excerpt");
+    expect(listing).toContain("https://example.org/support");
+    expect(listing).not.toContain("####");
+    expect(listing).not.toContain("[Assistance]");
+    expect(listing).not.toContain("At least $0.00");
   });
   it("keeps list-only sites, independent site status and partial counts", () => {
     const state = createAustinDemoViewState();

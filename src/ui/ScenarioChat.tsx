@@ -9,7 +9,7 @@ import {
 } from "./Navigator.tsx";
 import { Icon } from "./Artwork.tsx";
 import { Items, Schedule } from "./SiteDetailTabs.tsx";
-import { money, place } from "./common.tsx";
+import { estimate, money, place } from "./common.tsx";
 import type { ScenarioPatchInput, TrialBridgeAppProps } from "./types.ts";
 
 export function ScenarioChat({
@@ -247,18 +247,12 @@ export function ScenarioChat({
               <div className="tb-between">
                 <div>
                   <small>Before · estimate</small>
-                  <h3>
-                    {preview.beforePartial && "At least "}
-                    {money(preview.beforeCents)}
-                  </h3>
+                  <h3>{estimate(preview.beforeCents, preview.beforePartial)}</h3>
                 </div>
                 <Icon name="arrow" />
                 <div>
                   <small>After · estimate</small>
-                  <h3>
-                    {preview.afterPartial && "At least "}
-                    {money(preview.afterCents)}
-                  </h3>
+                  <h3>{estimate(preview.afterCents, preview.afterPartial)}</h3>
                 </div>
               </div>
               {preview.budgetCents != null && preview.budgetCents > 0 && (

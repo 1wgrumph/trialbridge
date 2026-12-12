@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 
+import { sourcePreview } from "./SourceText.tsx";
 import { Citation, readable } from "./common.tsx";
 import type { NavigatorTopic, SiteCandidate, TrialBridgeAppProps, TrialBridgeViewState } from "./types.ts";
 
@@ -95,7 +96,7 @@ function fromListing(topic: NavigatorTopic, site: SiteCandidate, state: TrialBri
       sourceUrl: help.url,
       retrievedAt: help.retrievedAt,
       label: `${help.title} · ${readable(help.mode)}`,
-      answer: `${help.excerpt} Ask whether this service covers your visit dates and travel needs.`,
+      answer: `${sourcePreview(help.excerpt)} Ask whether this service covers your visit dates and travel needs.`,
     };
   return {
     ...source,

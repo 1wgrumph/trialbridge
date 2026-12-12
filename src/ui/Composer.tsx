@@ -145,7 +145,7 @@ export function Composer({
       return;
     }
     if (
-      String(result.intent) === "coverage" ||
+      result.intent === "coverage" ||
       (result.mode === "local" && /\b(?:coverage|benefits)\b/i.test(text))
     ) {
       setSection("coverage");
