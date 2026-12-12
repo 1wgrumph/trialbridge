@@ -28,6 +28,10 @@ const reviewSchema = z.object({
   supported: z.array(z.string()), conflicts: z.array(z.string()), questions: z.array(z.string()),
 });
 
+const navigatorAnswerSchema = z.object({
+  answer: z.string().min(1), sourceUrl: z.url().refine((url) => url.startsWith("https://")).optional(),
+});
+
 const regions = { US: "us", TX: "texas", REGIONAL: "regional", AUSTIN_RADIUS: "local" } as const;
 
 async function send(path: string, method = "GET", body?: unknown) {
@@ -226,9 +230,10 @@ export function DemoJourney() {
       if (provider === "claude" || provider === "tavily") return changeCase("retry", { provider });
     },
     onAskNavigator: async (topic: "trial" | "care" | "travel") => {
-      let result: { answer: string; sourceUrl?: string } | undefined;
+      let result: z.infer<typeof navigatorAnswerSchema> | undefined;
       await run(async () => {
-        result = await send(`${path()}/navigator`, "POST", { topic });
+        result = navigatorAnswerSchema.parse(await send(`${path()}/navigator`, "POST", { topic }));
+        await refresh();
       }, "We couldn't answer from the selected site evidence. Please try again.", true);
       if (!result) throw new Error("The Navigator response is unavailable");
       return result;

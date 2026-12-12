@@ -27,6 +27,7 @@ const pageSchema = z.object({
   studies: z.array(z.unknown()).max(pageSize),
   nextPageToken: z.string().min(1).max(2048).optional(),
 });
+const optionalText = z.string().trim().min(1).optional().catch(undefined);
 const recordSchema = z.object({
   protocolSection: z.object({
     identificationModule: z.object({ nctId: studySchema.shape.nctId, briefTitle: z.string().min(1) }),
@@ -36,7 +37,13 @@ const recordSchema = z.object({
     }),
     conditionsModule: z.object({ conditions: z.array(z.string()) }).optional(),
     designModule: z.object({ phases: z.array(z.string()) }).optional(),
-    eligibilityModule: z.object({ eligibilityCriteria: z.string() }).optional(),
+    descriptionModule: z.object({ briefSummary: optionalText }).nullish(),
+    armsInterventionsModule: z.object({
+      interventions: z.array(z.object({ name: optionalText }).nullable().catch(null)).nullish(),
+    }).nullish(),
+    eligibilityModule: z.object({
+      eligibilityCriteria: z.string().nullish(), minimumAge: optionalText, maximumAge: optionalText,
+    }).nullish(),
     contactsLocationsModule: z.object({
       locations: z.array(z.unknown()).optional(),
       centralContacts: z.array(z.unknown()).optional(),
@@ -118,7 +125,7 @@ function normalizeSites(
     }
     const {
       identificationModule: { nctId, briefTitle }, statusModule, contactsLocationsModule,
-      conditionsModule, designModule, eligibilityModule,
+      conditionsModule, designModule, eligibilityModule, descriptionModule, armsInterventionsModule,
     } = record.data.protocolSection;
     const lastUpdated = statusModule.lastUpdatePostDateStruct?.date || null;
     const criteriaText = eligibilityModule?.eligibilityCriteria ?? "";
@@ -160,7 +167,14 @@ function normalizeSites(
         excerpt: [statusNote, ...roleNotes].join("\n"),
       });
       if (studies.has(nctId)) continue;
+      const interventions = [...new Set(armsInterventionsModule?.interventions?.flatMap(
+        (entry) => entry?.name ? [entry.name] : [],
+      ))];
       studies.set(nctId, {
+        ...(descriptionModule?.briefSummary ? { briefSummary: descriptionModule.briefSummary } : {}),
+        ...(interventions.length ? { interventions } : {}),
+        ...(eligibilityModule?.minimumAge ? { minimumAge: eligibilityModule.minimumAge } : {}),
+        ...(eligibilityModule?.maximumAge ? { maximumAge: eligibilityModule.maximumAge } : {}),
         nctId, title: briefTitle, phase: designModule?.phases?.join(", ") || null,
         condition: conditionsModule?.conditions?.join(", ") || input.condition,
         overallStatus: statusModule.overallStatus, criteriaText, lastUpdated,

@@ -6,6 +6,8 @@ export const publicContactSchema = z.object({
 });
 export const studySchema = z.object({
   nctId: z.string().regex(/^NCT\d{8}$/), title: z.string(), phase: z.string().nullable(),
+  briefSummary: z.string().optional(), interventions: z.array(z.string()).optional(),
+  minimumAge: z.string().optional(), maximumAge: z.string().optional(),
   condition: z.string(), overallStatus: z.string(), criteriaText: z.string(),
   lastUpdated: z.string().nullable(), centralContacts: z.array(publicContactSchema), evidenceIds: z.array(idSchema),
 });

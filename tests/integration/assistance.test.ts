@@ -215,11 +215,30 @@ test("D21-B02: the selected stay, dates and sourced terms are bound into the exa
   const store = actions.createActionStore();
   const p = actions.createProposal(store, ctxFor({ site, stay }) as any, req("reservation", "lodging simulator"));
   const shown = `${p.payload.subject}\n${p.payload.body}\n${p.conditions.join("\n")}`;
-  for (const fact of [stay.optionId, "2027-01-10", "2027-01-12", "Free cancellation up to 24 hours", "Hope Lodge 1"]) {
+  for (const fact of [stay.option.source.url, "2027-01-10", "2027-01-12", "Free cancellation up to 24 hours", "Hope Lodge 1"]) {
     assert.ok(shown.includes(fact), `preview lacks ${fact}`);
+  }
+  // Owner display rule: no raw internal stay or evidence IDs in the patient-facing review text.
+  for (const raw of [stay.optionId, stay.option.id, ...stay.option.evidenceIds]) {
+    assert.ok(!shown.includes(raw), `preview exposes raw internal ID ${raw}`);
   }
   assert.equal(p.costCents, 12900 * 2, "two sourced nights");
   assert.equal(p.mode, "simulated");
+
+  // Same visible terms, different immutable binding: the old approval must go stale.
+  const swappedId = "stay-swapped";
+  const variants = {
+    optionId: { ...stay, optionId: swappedId, option: { ...stay.option, id: swappedId } },
+    evidence: { ...stay, option: { ...stay.option, evidenceIds: ["support-other"] } },
+  };
+  for (const [name, swapped] of Object.entries(variants)) {
+    const reviewed = actions.createProposal(store, ctxFor({ site, stay }) as any, req("reservation", "lodging simulator"));
+    const swappedCtx = ctxFor({ site, stay: swapped }) as any;
+    const r = actions.decide(store, swappedCtx, reviewed.id, approve(reviewed));
+    assert.equal(r.status, 409, `changed ${name} must not approve the reviewed preview`);
+    assert.equal(actions.getProposal(store, swappedCtx, reviewed.id)?.state, "stale", `changed ${name} marks it stale`);
+  }
+  assert.equal(store.outbox.length, 0, "no local effect for a swapped stay");
 
   const later = await stayFor({ dates: { checkIn: "2027-01-11", checkOut: "2027-01-13" } });
   const q = actions.createProposal(store, ctxFor({ site, stay: later.stay }) as any, req("reservation", "lodging simulator"));
