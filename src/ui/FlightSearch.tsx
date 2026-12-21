@@ -92,16 +92,17 @@ export function FlightSearch({
 	const source = location(from, city);
 	const destination = location(to, city);
 	const url = flightSearchUrl({ from, to, departure, returning }, city);
-	const issue =
-		(from && !source) || (to && !destination)
-			? "Choose a listed city or airport code. Leave out ZIP codes and personal details."
-			: source && sameCity(source, destination)
-				? "Choose a different destination."
-				: departure && departure < today
-					? "Choose today or a future departure date."
-					: returning && returning < departure
-						? "Return on or after your departure date."
-						: "";
+	let issue = "";
+	if ((from && !source) || (to && !destination)) {
+		issue =
+			"Choose a listed city or airport code. Leave out ZIP codes and personal details.";
+	} else if (source && sameCity(source, destination)) {
+		issue = "Choose a different destination.";
+	} else if (departure && departure < today) {
+		issue = "Choose today or a future departure date.";
+	} else if (returning && returning < departure) {
+		issue = "Return on or after your departure date.";
+	}
 	const options = new Set([...originOptions, trialCity(city), ...airports]);
 	return (
 		<details className="tb-flights">
@@ -171,8 +172,8 @@ export function FlightSearch({
 					))}
 			</div>
 			<p id={id + "-privacy"}>
-				Only the two locations and dates go to Google when you open the link.
-				TrialBridge won’t book a flight.
+				The Google Flights search link includes only the two locations and
+				dates. TrialBridge won’t book a flight.
 			</p>
 			{url ? (
 				<a
