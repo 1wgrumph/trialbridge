@@ -99,7 +99,11 @@ export async function findSupport(input: ResourcesRequest, options: SupportOptio
     throw new Error("Invalid public destination");
   }
   const requested = [...new Set(request.categories)];
-  const query = [...destination, ...requested.map((category) => categories[category].query)].join(" ");
+  // Broad searches often return directory menus. Focus the query while keeping all requested categories eligible.
+  const terms = requested.length > 2 && requested.includes("navigation")
+    ? ["patient navigation services"]
+    : requested.map((category) => categories[category].query);
+  const query = [...destination, ...terms].join(" ");
   if (query.length > 400) throw new Error("Public destination query exceeds limit");
   if (!apiKey || /[^\x21-\x7E]/.test(apiKey)) return unavailable(false);
 

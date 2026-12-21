@@ -204,3 +204,62 @@ test("S2-UNION: nullable anyOf search fields from the live tools/list still reac
     ["lodging", "Patient Lodging near NEXT Oncology Austin"],
   ]);
 });
+
+// Core C05: a live San Antonio four-category query returned same-city navigation menus and directory excerpts with
+// no complete assistance sentence. When navigation is requested, the search query focuses on the navigation service
+// page; the accepted categories stay the original request.
+test("S2-NAV-FOCUS: multi-category request with navigation sends one navigation-focused query", async () => {
+  const facility = "UT Health San Antonio MD Anderson Cancer Center";
+  const saSite: Site = { ...site, id: "NCT05005403-site-san-antonio", facility, city: "San Antonio" };
+  const saRequest: ResourcesRequest = {
+    siteId: saSite.id, facility, city: "San Antonio", state: "Texas",
+    categories: ["navigation", "lodging", "transport", "financial-assistance"],
+  };
+  const server = mcpServer([
+    {
+      title: "Patient Navigation Program | UT Health San Antonio MD Anderson Cancer Center",
+      url: "https://www.uthscsa.edu/patient-care/cancer-center/patient-navigation",
+      content: "Patient navigators at UT Health San Antonio MD Anderson Cancer Center in San Antonio, Texas guide " +
+        "clinical trial patients through scheduling, insurance questions and referrals. Navigation is available on request.",
+    },
+    {
+      title: "Hope Lodge San Antonio",
+      url: "https://www.cancer.org/support-programs-and-services/patient-lodging/hope-lodge/san-antonio.html",
+      content: "Hope Lodge in San Antonio, TX provides free lodging for cancer patients traveling for treatment. " +
+        "Guests must live at least 40 miles away.",
+    },
+  ]);
+  const result = await findSupport(saRequest, { site: saSite, apiKey, fetch: server.fetch, now });
+
+  const searches = server.calls.filter((call) => call.method === "tools/call");
+  assert.equal(searches.length, 1);
+  const { arguments: args } = searches[0].params as { arguments: Record<string, unknown> & { query: string } };
+  assert.equal(args.search_depth, "basic");
+  assert.equal(args.max_results, 5);
+  assert.deepEqual(args.include_domains, []);
+  const query = args.query;
+  assert.ok(query.startsWith(`${facility} San Antonio Texas `), query);
+  assert.match(query, /\bpatient navigation\b/i);
+  assert.doesNotMatch(query, /\b(?:lodging|transportation|financial|assistance)\b/i, query);
+  assert.ok(query.length <= 400 && !query.includes(apiKey) && !/https?:|www\./i.test(query), query);
+  assert.ok(server.calls.every((call) => call.url === "https://mcp.tavily.com/mcp/" && call.auth === `Bearer ${apiKey}`));
+
+  assert.equal(result.status, "ok");
+  if (result.status !== "ok") return;
+  assert.equal(result.mode, "live");
+  // Scope is still the original request: an exact sourced lodging match is not rejected.
+  assert.deepEqual(result.resources.map((resource) => resource.category), ["navigation", "lodging"]);
+  assert.deepEqual(result.resources[1].restrictions, ["Guests must live at least 40 miles away."]);
+});
+
+test("S2-LODGING-ONLY: explicit lodging-only request keeps its lodging query", async () => {
+  const facility = "UT Health San Antonio MD Anderson Cancer Center";
+  const saSite: Site = { ...site, id: "NCT05005403-site-san-antonio", facility, city: "San Antonio" };
+  const server = mcpServer([]);
+  const result = await findSupport(
+    { siteId: saSite.id, facility, city: "San Antonio", state: "Texas", categories: ["lodging"] },
+    { site: saSite, apiKey, fetch: server.fetch, now },
+  );
+  assert.equal(searchQuery(server.calls), `${facility} San Antonio Texas patient lodging`);
+  assert.deepEqual(result, { status: "ok", mode: "live", transport: "mcp", resources: [], evidence: [] });
+});
